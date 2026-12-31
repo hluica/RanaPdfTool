@@ -1,60 +1,76 @@
-﻿using RanaPdfTool.Services.Interfaces;
+using RanaPdfTool.Models;
+using RanaPdfTool.Services.Imaging;
+using RanaPdfTool.Services.Interfaces;
 
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Metadata.Profiles.Exif;
+using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Processing;
 
 namespace RanaPdfTool.Services;
 
 public class ImageService : IImageService
 {
-    public void ConvertPngToTempJpegStream(Stream inputStream, Stream outputStream, int quality)
+    public ImageMetadata InspectImage(string imagePath) => ImageHeaderReader.Read(imagePath);
+
+    public void ConvertPngToJpeg(string imagePath, Stream outputStream, int quality)
     {
-        // 重置流位置，确保从头读取
-        if (inputStream.CanSeek)
-            inputStream.Position = 0;
+        ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
+        ArgumentNullException.ThrowIfNull(outputStream);
+        ValidateQuality(quality);
 
-        using var image = Image.Load(inputStream);
-
-        var encoder = new JpegEncoder
-        {
-            Quality = quality
-        };
-
-        image.Save(outputStream, encoder);
+        using Image<Rgba32> image = Image.Load<Rgba32>(imagePath);
+        image.Mutate(context => context.AutoOrient());
+        AlphaCompositor.CompositeOnWhite(image);
+        ClearOrientation(image);
+        SaveJpeg(image, outputStream, quality);
     }
 
-    public void SaveBytesAsJpeg(byte[] imageBytes, string outputPath, int quality)
+    public void SaveBytesAsJpeg(byte[] imageBytes, Stream outputStream, int quality)
     {
-        using var image = Image.Load(imageBytes);
-        var encoder = new JpegEncoder
-        {
-            Quality = quality
-        };
-        image.Save(outputPath, encoder);
+        ArgumentNullException.ThrowIfNull(imageBytes);
+        ArgumentNullException.ThrowIfNull(outputStream);
+        ValidateQuality(quality);
+
+        using Image<Rgba32> image = Image.Load<Rgba32>(imageBytes);
+        AlphaCompositor.CompositeOnWhite(image);
+        ClearOrientation(image);
+        SaveJpeg(image, outputStream, quality);
     }
 
-    public string SaveWithDetectedFormat(byte[] imageBytes, string outputBaseName)
+    public string? DetectFormatExtension(byte[] imageBytes)
     {
-        string extension = "dat"; // 默认兜底格式
+        ArgumentNullException.ThrowIfNull(imageBytes);
+        if (imageBytes.Length == 0) return null;
 
         try
         {
-            // 尝试嗅探格式
-            var format = Image.DetectFormat(imageBytes);
-            if (format != null)
-            {
-                // 获取最常见的扩展名 (如 png, bmp, gif)
-                extension = format.FileExtensions.FirstOrDefault() ?? "dat";
-            }
+            IImageFormat format = Image.DetectFormat(imageBytes);
+            return ImageHeaderReader.GetExtension(format);
         }
-        catch
+        catch (Exception exception) when (exception is UnknownImageFormatException or InvalidImageContentException or ArgumentException)
         {
-            throw; // will be re-catch in PdfService.ExtractImages()
+            return null;
         }
+    }
 
-        string fullPath = $"{outputBaseName}.{extension}";
-        File.WriteAllBytes(fullPath, imageBytes);
+    private static void SaveJpeg(Image<Rgba32> image, Stream outputStream, int quality)
+    {
+        image.Save(outputStream, new JpegEncoder { Quality = quality });
+    }
 
-        return fullPath;
+    private static void ClearOrientation(Image<Rgba32> image)
+    {
+        // The pixels written here are already in display orientation (or intentionally untouched for
+        // extract); strip EXIF orientation so viewers do not rotate the output a second time.
+        image.Metadata.ExifProfile?.RemoveValue(ExifTag.Orientation);
+    }
+
+    private static void ValidateQuality(int quality)
+    {
+        if (quality is < 1 or > 100)
+            throw new ArgumentOutOfRangeException(nameof(quality), quality, "JPEG quality must be between 1 and 100.");
     }
 }

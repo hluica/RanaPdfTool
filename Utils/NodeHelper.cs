@@ -1,65 +1,106 @@
-﻿using RanaPdfTool.Models;
+using RanaPdfTool.Errors;
+using RanaPdfTool.Models;
 
 namespace RanaPdfTool.Utils;
 
-public class NodeHelper
+public static class NodeHelper
 {
     private static readonly HashSet<string> ValidExtensions
         = new(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".png" };
 
-    /// <summary>
-    /// 获取以传入路径为根的目录树（允许自定义文件排序方式）
-    /// </summary>
-    /// <param name="dirInfo">目录树的根节点</param>
-    /// <param name="comparer">自定义文件排序比较器</param>
-    /// <returns>构建好的目录树</returns>
-    public static DirectoryNode BuildDirectoryTree(DirectoryInfo dirInfo, IComparer<string> comparer)
+    /// <summary>Scans a source tree while skipping symlinks and directory reparse points below the root.</summary>
+    public static DirectoryScanResult BuildDirectoryTree(
+        DirectoryInfo rootInfo,
+        IComparer<string> comparer,
+        CancellationToken cancellationToken = default)
     {
-        var node = new DirectoryNode
+        var failures = new List<ProcessingFailure>();
+        var warnings = new List<string>();
+
+        DirectoryNode root = Scan(rootInfo, isRoot: true);
+        return new DirectoryScanResult(root, failures, warnings);
+
+        DirectoryNode Scan(DirectoryInfo directory, bool isRoot)
         {
-            Name = dirInfo.Name
-        };
+            cancellationToken.ThrowIfCancellationRequested();
 
-        // 1. 获取当前目录下的图片文件并排序
-        var files = dirInfo.GetFiles()
-            .Where(f => ValidExtensions.Contains(f.Extension))
-            .Select(f => f.FullName)
-            .OrderBy(f => f, comparer)
-            .ToList();
-
-        node.Files.AddRange(files);
-
-        // 2. 获取子目录并递归
-        var subDirs = dirInfo.GetDirectories()
-            .OrderBy(d => d.Name, comparer);
-
-        foreach (var subDir in subDirs)
-        {
-            // 递归构建子节点
-            var childNode = BuildDirectoryTree(subDir, comparer);
-
-            // 只有当子节点包含文件（或者是其子孙包含文件）时才添加，避免空文件夹占位
-            if (childNode.TotalFileCount() > 0)
+            FileInfo[] fileInfos;
+            DirectoryInfo[] directoryInfos;
+            try
             {
-                node.Children.Add(childNode);
+                fileInfos = directory.GetFiles();
+                directoryInfos = directory.GetDirectories();
             }
-        }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                if (isRoot)
+                    throw new OperationException($"Unable to enumerate source directory: {directory.FullName} ({ex.Message})", ex);
 
-        return node;
+                failures.Add(new ProcessingFailure(
+                    Path.GetFullPath(directory.FullName),
+                    $"Unable to read directory: {ex.Message}"));
+                return new DirectoryNode { Name = directory.Name };
+            }
+
+            var node = new DirectoryNode { Name = directory.Name };
+
+            foreach (FileInfo file in fileInfos.OrderBy(f => f.FullName, comparer))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ValidExtensions.Contains(file.Extension))
+                    continue;
+
+                if (IsSkippedLink(file))
+                {
+                    warnings.Add($"Skipped symbolic link: {Path.GetFullPath(file.FullName)}");
+                    continue;
+                }
+
+                node.Files.Add(file.FullName);
+            }
+
+            foreach (DirectoryInfo subdirectory in directoryInfos.OrderBy(d => d.Name, comparer))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (IsSkippedLink(subdirectory) || (subdirectory.Attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    warnings.Add($"Skipped symbolic link or directory junction: {Path.GetFullPath(subdirectory.FullName)}");
+                    continue;
+                }
+
+                DirectoryNode child = Scan(subdirectory, isRoot: false);
+                if (child.TotalFileCount() > 0)
+                    node.Children.Add(child);
+            }
+
+            return node;
+        }
     }
 
-    /// <summary>
-    /// 扁平化获取所有节点中的文件列表引用，用于预处理循环
-    /// </summary>
+    private static bool IsSkippedLink(FileSystemInfo info)
+    {
+        try
+        {
+            return info.LinkTarget != null;
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>Flattens every directory node's file list in deterministic tree order.</summary>
     public static IEnumerable<List<string>> GetAllFileLists(DirectoryNode node)
     {
         yield return node.Files;
-        foreach (var child in node.Children)
+        foreach (DirectoryNode child in node.Children)
         {
-            foreach (var list in GetAllFileLists(child))
-            {
+            foreach (List<string> list in GetAllFileLists(child))
                 yield return list;
-            }
         }
     }
 }

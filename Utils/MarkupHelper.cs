@@ -1,4 +1,4 @@
-﻿using Spectre.Console;
+using Spectre.Console;
 
 namespace RanaPdfTool.Utils;
 
@@ -9,13 +9,10 @@ public static class MarkupHelper
 
     public static string FileLinkMarkup(string path, string displayText)
     {
-        string safeUri = path
-            .Replace("\\", "/")
-            .Replace(" ", "%20")
-            .Replace("[", "%5B")
-            .Replace("]", "%5D")
-            .TrimStart('/');
-
-        return $"[link=file:///{safeUri}]{Markup.Escape(displayText)}[/]";
+        string fullPath = PathHelper.ResolveAbsolutePath(path);
+        // AbsoluteUri leaves square brackets unescaped, which would terminate Spectre's [link=...] markup.
+        string uri = new Uri(fullPath).AbsoluteUri.Replace("[", "%5B").Replace("]", "%5D");
+        string safeDisplay = Markup.Escape(PathHelper.SanitizeForDisplay(displayText));
+        return $"[link={uri}]{safeDisplay}[/]";
     }
 }

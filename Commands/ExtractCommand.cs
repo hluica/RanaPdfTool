@@ -1,113 +1,170 @@
+using RanaPdfTool.Errors;
+using RanaPdfTool.Models;
+using RanaPdfTool.Output;
 using RanaPdfTool.Services.Interfaces;
 using RanaPdfTool.Settings;
 using RanaPdfTool.Utils;
 
-using Spectre.Console;
 using Spectre.Console.Cli;
 
 namespace RanaPdfTool.Commands;
 
-public class ExtractCommand(IPdfService pdfService) : AsyncCommand<ExtractSettings>
+public sealed class ExtractCommand(IPdfService pdfService, ICommandOutput output) : AsyncCommand<ExtractSettings>
 {
     private readonly IPdfService _pdfService = pdfService;
+    private readonly ICommandOutput _output = output;
 
     public override async Task<int> ExecuteAsync(CommandContext context, ExtractSettings settings, CancellationToken cancellationToken)
     {
-        int jpgQuality = settings.Quality ?? 90;
-
-        var (fileOk, inputFile) = CliGuard.TryRun<string, ArgumentException>(
-            () => PathHelper.ResolveAbsolutePath(settings.FilePath),
-            $"Invalid file path: {settings.FilePath}");
-
-        if (!fileOk || string.IsNullOrEmpty(inputFile))
-            return 1;
-
-        if (!File.Exists(inputFile) || !Path.GetExtension(inputFile).Equals(".pdf", StringComparison.CurrentCultureIgnoreCase))
-        {
-            AnsiConsole.Error.MarkupLine($"[red][[ERROR]][/] Invalid PDF file: [red underline]{Markup.Escape(inputFile)}[/]");
-            return 1;
-        }
-
-        // 确定输出基础目录
-        string baseOutputDir = !string.IsNullOrEmpty(settings.DestDir)
-            ? PathHelper.ResolveAbsolutePath(settings.DestDir)
-            : Path.GetDirectoryName(inputFile)!;
-
-        // 处理子文件夹逻辑
-        string finalOutputDir = baseOutputDir;
-        if (settings.CreateSubFolder)
-        {
-            string subFolderName = Path.GetFileNameWithoutExtension(inputFile);
-            finalOutputDir = Path.Combine(baseOutputDir, subFolderName);
-        }
-
-        _ = Directory.CreateDirectory(finalOutputDir);
-        string finalOutputLink = MarkupHelper.FileLinkMarkup(finalOutputDir);
-
-        var errors = new List<(string context, Exception exception)>();
-        bool hasCriticalFailure = false;
-
+        _output.Configure(settings.Verbose, settings.Quiet);
+        OutputTransaction? transaction = null;
         try
         {
-            await AnsiConsole
-                .Progress()
-                .AutoClear(false)
-                .Columns([
-                    new TaskDescriptionColumn(),
-                    new ProgressBarColumn
-                    {
-                        CompletedStyle = new Style(ColorHelper.ProcessingAccentColor),
-                        FinishedStyle = new Style(ColorHelper.FinishedAccentColor)
-                    },
-                    new PercentageColumn
-                    {
-                        CompletedStyle = new Style(ColorHelper.FinishedAccentColor),
-                    },
-                    new SpinnerColumn
-                    {
-                        Style = new Style(ColorHelper.ProcessingAccentColor),
-                    },
-                    new ElapsedTimeColumn(),
-                ])
-                .StartAsync(async ctx =>
-                {
-                    var task = ctx.AddTask("[green]Scanning pages...[/]");
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(settings.FilePath))
+                throw new UsageException("Option '--file' is required.");
 
-                    await Task.Run(() =>
-                        _pdfService.ExtractImages(
-                            inputFile,
-                            finalOutputDir,
-                            jpgQuality,
-                            settings.Raw,
-                            onProgress: (p) => task.Value = p,
-                            onPageError: (pageNum, ex) => errors.Add(($"Page {pageNum}", ex))
-                        ));
-                });
+            string inputFile = ResolveInputPath(settings.FilePath);
+            if (!File.Exists(inputFile) || !Path.GetExtension(inputFile).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+                throw new OperationException($"Invalid PDF file: {inputFile}");
+
+            string baseOutputDirectory = ResolveOutputBaseDirectory(settings, inputFile);
+            string finalOutputDirectory = settings.CreateSubFolder
+                ? Path.Combine(baseOutputDirectory, Path.GetFileNameWithoutExtension(inputFile))
+                : baseOutputDirectory;
+            if (PathHelper.EntryExists(finalOutputDirectory) && !Directory.Exists(finalOutputDirectory))
+                throw new OperationException($"Output path exists and is not a directory: {finalOutputDirectory}");
+
+            _output.Info("Extracting images from PDF...");
+            transaction = OutputTransaction.ForDirectoryTarget(finalOutputDirectory);
+            var options = new ExtractServiceOptions(settings.Quality ?? 90, settings.Raw, settings.Password);
+
+            ExtractResult result = await _pdfService.ExtractImagesAsync(
+                inputFile,
+                transaction.StagingRoot,
+                options,
+                new Progress<double>(_ => { }),
+                cancellationToken);
+
+            foreach (string warning in result.Warnings)
+                _output.Warning(warning);
+
+            var failures = new List<ProcessingFailure>(result.Failures);
+            var pending = new List<PendingOutput>();
+            foreach (GeneratedFile file in result.Files)
+            {
+                string finalPath = Path.Combine(finalOutputDirectory, file.FileName);
+                try
+                {
+                    OutputValidator.ValidateImage(file.StagedPath);
+                    pending.Add(new PendingOutput(file.StagedPath, finalPath));
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    failures.Add(new ProcessingFailure(finalPath, ex.Message));
+                }
+            }
+
+            _output.Info($"Scanned {result.PageCount} page(s), selected {result.ExtractedCount} image(s), failed {failures.Count} item(s).");
+
+            if (pending.Count == 0)
+            {
+                ReportFailures(failures);
+                _output.Warning(failures.Count > 0
+                    ? "All candidate images failed; no image files were created."
+                    : "No extractable images were found; no image files were created.");
+                return 0;
+            }
+
+            ConflictMode mode = ParseConflictMode(settings.OnConflict);
+            IReadOnlyList<string> committed = transaction.Commit(pending, mode, cancellationToken);
+
+            if (failures.Count == 0)
+            {
+                for (int i = 0; i < committed.Count; i++)
+                    _output.Success($"Extracted image {i + 1}/{committed.Count}:", committed[i]);
+                return 0;
+            }
+
+            _output.Partial(
+                $"Extracted {committed.Count} image(s) despite {failures.Count} failure(s).",
+                committed);
+            ReportFailures(failures);
+            return 1;
+        }
+        catch (OperationCanceledException)
+        {
+            _output.Cancelled("Operation cancelled. No final output was changed.");
+            return 130;
+        }
+        catch (UsageException ex)
+        {
+            _output.Error(ErrorClassifier.Describe(ex));
+            return 2;
         }
         catch (Exception ex)
         {
-            errors.Add(("CRITICAL EXECUTION ERROR", ex));
-            hasCriticalFailure = true;
-        }
-
-        if (errors.Count is 0)
-        {
-            AnsiConsole.MarkupLine($"[green][[SUCCESS]][/] Images extracted to: [green underline]{finalOutputLink}[/]");
-            return 0;
-        }
-        else
-        {
-            AnsiConsole.Error.MarkupLine($"[red][[ERROR]][/] Extraction completed with [red bold]{errors.Count}[/] errors.");
-            if (hasCriticalFailure)
-                AnsiConsole.Error.MarkupLine("[red][[ERROR]][/] Including [bold]CRITICAL ERROR[/].");
-            AnsiConsole.Error.Write(new Rule("[red]Extract Failures[/]").LeftJustified());
-            foreach (var (ctxStr, exception) in errors)
-            {
-                AnsiConsole.Error.MarkupLine($"[gray bold]Context:[/] [underline]{Markup.Escape(ctxStr)}[/]");
-                AnsiConsole.Error.WriteException(exception, ExceptionFormats.ShortenEverything);
-                AnsiConsole.Error.WriteLine();
-            }
+            _output.Error(ErrorClassifier.Describe(ex));
+            if (_output.IsVerbose && ErrorClassifier.IsUnexpected(ex))
+                _output.WriteException(ex);
             return 1;
         }
+        finally
+        {
+            if (transaction != null)
+            {
+                transaction.Dispose();
+                if (transaction.CleanupWarning != null)
+                    _output.Warning(transaction.CleanupWarning);
+            }
+        }
+    }
+
+    private static string ResolveInputPath(string path)
+    {
+        try
+        {
+            return PathHelper.ResolveAbsolutePath(path);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        {
+            throw new OperationException($"Invalid file path: {path}", ex);
+        }
+    }
+
+    private static string ResolveOutputBaseDirectory(ExtractSettings settings, string inputFile)
+    {
+        string directory;
+        if (!string.IsNullOrEmpty(settings.DestDir))
+        {
+            try
+            {
+                directory = PathHelper.ResolveAbsolutePath(settings.DestDir);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+            {
+                throw new OperationException($"Invalid destination path: {settings.DestDir}", ex);
+            }
+
+            if (PathHelper.EntryExists(directory) && !Directory.Exists(directory))
+                throw new OperationException($"Destination path exists and is not a directory: {directory}");
+            return directory;
+        }
+
+        return Path.GetDirectoryName(inputFile)!;
+    }
+
+    private static ConflictMode ParseConflictMode(string? value)
+        => value switch
+        {
+            "rename" => ConflictMode.Rename,
+            "overwrite" => ConflictMode.Overwrite,
+            _ => ConflictMode.Fail
+        };
+
+    private void ReportFailures(IReadOnlyList<ProcessingFailure> failures)
+    {
+        foreach (ProcessingFailure failure in failures)
+            _output.Failure(failure.SourcePath, failure.Message, failure.PageNumber, failure.ImageNumber);
     }
 }

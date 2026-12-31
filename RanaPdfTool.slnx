@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="RanaPdfTool.csproj" />
+  <Project Path="tests/RanaPdfTool.Tests/RanaPdfTool.Tests.csproj" />
 </Solution>

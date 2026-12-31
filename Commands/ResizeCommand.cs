@@ -1,118 +1,150 @@
+using RanaPdfTool.Errors;
+using RanaPdfTool.Models;
+using RanaPdfTool.Output;
 using RanaPdfTool.Services.Interfaces;
 using RanaPdfTool.Settings;
 using RanaPdfTool.Utils;
 
-using Spectre.Console;
 using Spectre.Console.Cli;
 
 namespace RanaPdfTool.Commands;
 
-public class ResizeCommand(IPdfService pdfService) : AsyncCommand<ResizeSettings>
+public sealed class ResizeCommand(IPdfService pdfService, ICommandOutput output) : AsyncCommand<ResizeSettings>
 {
     private readonly IPdfService _pdfService = pdfService;
+    private readonly ICommandOutput _output = output;
 
     public override async Task<int> ExecuteAsync(CommandContext context, ResizeSettings settings, CancellationToken cancellationToken)
     {
-        var (fileOk, inputFile) = CliGuard.TryRun<string, ArgumentException>(
-            () => PathHelper.ResolveAbsolutePath(settings.FilePath),
-            $"Invalid file path: {settings.FilePath}");
-
-        if (!fileOk || string.IsNullOrEmpty(inputFile))
-            return 1;
-
-        if (!File.Exists(inputFile) || !Path.GetExtension(inputFile).Equals(".pdf", StringComparison.CurrentCultureIgnoreCase))
-        {
-            AnsiConsole.Error.MarkupLine($"[red][[ERROR]][/] Invalid PDF file: [red underline]{Markup.Escape(inputFile)}[/]");
-            return 1;
-        }
-
-        string dir = Path.GetDirectoryName(inputFile)!;
-        string name = Path.GetFileNameWithoutExtension(inputFile);
-        string workingOutputFile = Path.Combine(dir, $"{name}_{settings.Suffix}.pdf");
-
-        var errors = new List<(string context, Exception exception)>();
-        bool hasCriticalFailure = false;
-
-        // 生成临时文件
+        _output.Configure(settings.Verbose, settings.Quiet);
+        OutputTransaction? transaction = null;
         try
         {
-            await AnsiConsole
-                .Progress()
-                .AutoClear(false)
-                .Columns([
-                    new TaskDescriptionColumn(),
-                    new ProgressBarColumn
-                    {
-                        CompletedStyle = new Style(ColorHelper.ProcessingAccentColor),
-                        FinishedStyle = new Style(ColorHelper.FinishedAccentColor)
-                    },
-                    new PercentageColumn
-                    {
-                        CompletedStyle = new Style(ColorHelper.FinishedAccentColor),
-                    },
-                    new SpinnerColumn
-                    {
-                        Style = new Style(ColorHelper.ProcessingAccentColor),
-                    },
-                    new ElapsedTimeColumn(),
-                ])
-                .StartAsync(async ctx =>
-                {
-                    var task = ctx.AddTask("[green]Resizing pages...[/]");
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(settings.FilePath))
+                throw new UsageException("Option '--file' is required.");
 
-                    await Task.Run(() =>
-                        _pdfService.ResizePdfPages(
-                            inputFile,
-                            workingOutputFile,
-                            onProgress: (p) => task.Value = p,
-                            onPageError: (pageNum, ex) => errors.Add(($"Page {pageNum}", ex))
-                        ));
-                });
+            string inputFile = ResolvePath(settings.FilePath);
+            if (!File.Exists(inputFile) || !Path.GetExtension(inputFile).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+                throw new OperationException($"Invalid PDF file: {inputFile}");
+
+            string finalPath;
+            ConflictMode mode;
+            if (settings.Overwrite)
+            {
+                try
+                {
+                    finalPath = PathHelper.ResolveFinalTarget(inputFile);
+                }
+                catch (Exception ex) when (ex is ArgumentException or IOException)
+                {
+                    throw new OperationException($"Unable to resolve the input PDF target: {inputFile}", ex);
+                }
+                mode = ConflictMode.Overwrite;
+            }
+            else
+            {
+                string directory = Path.GetDirectoryName(inputFile)!;
+                string name = Path.GetFileNameWithoutExtension(inputFile);
+                finalPath = Path.Combine(directory, $"{name}_{settings.Suffix}.pdf");
+                mode = ParseConflictMode(settings.OnConflict);
+            }
+
+            _output.Info("Resizing PDF pages...");
+            transaction = OutputTransaction.ForFileTarget(finalPath);
+            string stagedPdf = transaction.GetStagedPath("output.pdf");
+            ResizeResult result = await _pdfService.ResizePdfPagesAsync(
+                inputFile,
+                stagedPdf,
+                settings.Password,
+                new Progress<double>(_ => { }),
+                cancellationToken);
+
+            _output.Info($"Processed {result.InputPageCount} page(s): {result.OutputPageCount} valid output page(s), {result.Failures.Count} failure(s).");
+
+            if (result.InputPageCount == 0)
+            {
+                _output.Warning("The PDF has no pages; no output was written.");
+                return 0;
+            }
+
+            if (result.ValidPageCount == 0)
+            {
+                ReportFailures(result.Failures);
+                _output.Warning("All pages are invalid; no output was written.");
+                return 0;
+            }
+
+            if (result.Failures.Count > 0 || result.OutputPageCount != result.InputPageCount)
+            {
+                ReportFailures(result.Failures);
+                _output.Error("Page processing failed; no output was written.");
+                return 1;
+            }
+
+            OutputValidator.ValidatePdf(stagedPdf);
+            IReadOnlyList<string> committed = transaction.Commit(
+                [new PendingOutput(stagedPdf, finalPath)],
+                mode,
+                cancellationToken);
+
+            string message = settings.Overwrite
+                ? "Modified file overwritten to:"
+                : "Saved resized PDF to:";
+            _output.Success(message, committed[0]);
+            return 0;
+        }
+        catch (OperationCanceledException)
+        {
+            _output.Cancelled("Operation cancelled. No final output was changed.");
+            return 130;
+        }
+        catch (UsageException ex)
+        {
+            _output.Error(ErrorClassifier.Describe(ex));
+            return 2;
         }
         catch (Exception ex)
         {
-            errors.Add(("CRITICAL EXECUTION ERROR", ex));
-            hasCriticalFailure = true;
-        }
-
-        // 显示生成中的错误
-        if (errors.Count is > 0)
-        {
-            AnsiConsole.Error.MarkupLine($"[red][[ERROR]][/] Page processing completed with [red bold]{errors.Count}[/] errors.");
-            if (hasCriticalFailure)
-                AnsiConsole.Error.MarkupLine("[red][[ERROR]][/] Including [bold]CRITICAL ERROR[/].");
-            AnsiConsole.Error.Write(new Rule("[red]Page Failures[/]").LeftJustified());
-            foreach (var (ctxStr, exception) in errors)
-            {
-                AnsiConsole.Error.MarkupLine($"[gray bold]Context:[/] [underline]{Markup.Escape(ctxStr)}[/]");
-                AnsiConsole.Error.WriteException(exception, ExceptionFormats.ShortenEverything);
-                AnsiConsole.Error.WriteLine();
-            }
+            _output.Error(ErrorClassifier.Describe(ex));
+            if (_output.IsVerbose && ErrorClassifier.IsUnexpected(ex))
+                _output.WriteException(ex);
             return 1;
         }
-
-        // 文件路由和保存
-        string finalPath = workingOutputFile;
-        if (settings.Overwrite)
+        finally
         {
-            try
+            if (transaction != null)
             {
-                // 保存且覆盖原文件：使用原子移动。
-                File.Move(workingOutputFile, inputFile, overwrite: true);
-                finalPath = inputFile;
-            }
-            catch (Exception ex)
-            {
-                AnsiConsole.Error.MarkupLine($"[red][[ERROR]][/] Error overwriting original file:");
-                AnsiConsole.Error.WriteException(ex, ExceptionFormats.ShortenEverything);
-                return 1;
+                transaction.Dispose();
+                if (transaction.CleanupWarning != null)
+                    _output.Warning(transaction.CleanupWarning);
             }
         }
+    }
 
-        // 保存但不覆盖：直接使用临时文件。
-        string outputLink = MarkupHelper.FileLinkMarkup(finalPath);
-        string actionText = settings.Overwrite ? "Overwritten" : "Saved";
-        AnsiConsole.MarkupLine($"[green][[SUCCESS]][/] Modified file {actionText} to: [green underline]{outputLink}[/]");
-        return 0;
+    private static string ResolvePath(string path)
+    {
+        try
+        {
+            return PathHelper.ResolveAbsolutePath(path);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        {
+            throw new OperationException($"Invalid file path: {path}", ex);
+        }
+    }
+
+    private static ConflictMode ParseConflictMode(string? value)
+        => value switch
+        {
+            "rename" => ConflictMode.Rename,
+            "overwrite" => ConflictMode.Overwrite,
+            _ => ConflictMode.Fail
+        };
+
+    private void ReportFailures(IReadOnlyList<ProcessingFailure> failures)
+    {
+        foreach (ProcessingFailure failure in failures)
+            _output.Failure(failure.SourcePath, failure.Message, failure.PageNumber, failure.ImageNumber);
     }
 }
