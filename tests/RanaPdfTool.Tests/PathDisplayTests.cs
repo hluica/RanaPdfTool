@@ -20,10 +20,12 @@ public sealed class PathDisplayTests
     public void FileLink_UsesWellFormedUriAndEscapedDisplayText()
     {
         using var temp = new TemporaryDirectory();
-        string path = temp.Combine("a b#?%[x]\u001b.pdf");
-        File.WriteAllText(path, "x");
+        string fileName = OperatingSystem.IsWindows()
+            ? "a b#%[x] 文档.pdf"
+            : "a b#?%[x] 文档.pdf";
+        string path = temp.Combine(fileName);
 
-        string markup = MarkupHelper.FileLinkMarkup(path);
+        string markup = MarkupHelper.FileLinkMarkup(path, fileName + "\u001b\n");
         Match match = Regex.Match(markup, @"^\[link=([^\]]+)\](.*)\[/\]$");
         Assert.True(match.Success);
         var uri = new Uri(match.Groups[1].Value);
