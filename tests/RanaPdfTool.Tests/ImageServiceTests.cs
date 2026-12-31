@@ -554,10 +554,13 @@ public class ImageServiceTests
 
     private static void ConfigureExifResolution(Image image, uint x, uint y, ushort unit)
     {
-        image.Metadata.ExifProfile ??= new ExifProfile();
-        image.Metadata.ExifProfile.SetValue(ExifTag.XResolution, new Rational(x));
-        image.Metadata.ExifProfile.SetValue(ExifTag.YResolution, new Rational(y));
-        image.Metadata.ExifProfile.SetValue(ExifTag.ResolutionUnit, unit);
+        ExifProfile profile = image.Metadata.ExifProfile ?? new ExifProfile();
+        profile.SetValue(ExifTag.XResolution, new Rational(x));
+        profile.SetValue(ExifTag.YResolution, new Rational(y));
+        profile.SetValue(ExifTag.ResolutionUnit, unit);
+        // ImageSharp 4.1.4 rejects assigning an empty ExifProfile; attach it after populating it.
+        if (image.Metadata.ExifProfile is null)
+            image.Metadata.ExifProfile = profile;
     }
 
     private static byte[] CreateJpeg(int width, int height, Action<Image<Rgba32>>? configure = null, int quality = 90)
