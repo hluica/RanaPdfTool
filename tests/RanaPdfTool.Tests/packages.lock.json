@@ -47,11 +47,11 @@
       },
       "itext.bouncy-castle-adapter": {
         "type": "Transitive",
-        "resolved": "9.8.0",
-        "contentHash": "3NBR1CByr6gwWSwYgEpT5zaCi3Xd1fZF/qPt1IfemX2LAh76IPH5mtV/C1YYe4g4eSCKx7I5WeAocOpTlDOW7w==",
+        "resolved": "9.8.2",
+        "contentHash": "6foKNim+K1PpLT+wgH+xiCAae9R/t3r34G61NgJxdAJWl9PiZkZ+HNsQfT9pbMxNBIGWFKdjw3YfQZFt9e9t1A==",
         "dependencies": {
           "BouncyCastle.Cryptography": "2.7.0",
-          "itext.commons": "9.8.0"
+          "itext.commons": "9.8.2"
         }
       },
       "itext.commons": {
@@ -240,7 +240,7 @@
           "Spectre.Console": "[0.58.0, )",
           "Spectre.Console.Cli": "[0.58.0, )",
           "itext": "[9.8.2, )",
-          "itext.bouncy-castle-adapter": "[9.8.0, )"
+          "itext.bouncy-castle-adapter": "[9.8.2, )"
         }
       }
     }
