@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verifies that a release tag (for example v5.0.0) matches <Version> in RanaPdfTool.csproj.
+# Verifies that a release tag (for example v5.0.1) matches <Version> in RanaPdfTool.csproj.
 # Usage: scripts/verify-release-tag.sh <tag>
 set -euo pipefail
 

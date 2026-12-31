@@ -20,24 +20,24 @@ public sealed class PackagingStaticTests
 
     private static readonly (string Name, string Version, string License)[] RuntimePackages =
     [
-        ("itext", "9.8.0", "AGPL-3.0"),
-        ("itext.bouncy-castle-adapter", "9.8.0", "AGPL-3.0"),
-        ("Microsoft.Extensions.DependencyInjection", "10.0.14", "MIT"),
+        ("itext", "9.8.2", "AGPL-3.0"),
+        ("itext.bouncy-castle-adapter", "9.8.2", "AGPL-3.0"),
+        ("Microsoft.Extensions.DependencyInjection", "11.0.1", "MIT"),
         ("Microsoft.IO.RecyclableMemoryStream", "4.0.1", "MIT"),
         ("NaturalSort.Extension", "4.4.1", "MIT"),
-        ("SixLabors.ImageSharp", "4.1.3", "Six Labors Split License"),
-        ("Spectre.Console", "0.57.2", "MIT"),
-        ("Spectre.Console.Cli", "0.57.2", "MIT"),
+        ("SixLabors.ImageSharp", "4.1.4", "Six Labors Split License"),
+        ("Spectre.Console", "0.58.0", "MIT"),
+        ("Spectre.Console.Cli", "0.58.0", "MIT"),
         ("BouncyCastle.Cryptography", "2.7.0", "MIT"),
-        ("itext.commons", "9.8.0", "AGPL-3.0"),
+        ("itext.commons", "9.8.2", "AGPL-3.0"),
         ("Microsoft.DotNet.PlatformAbstractions", "1.1.0", "MIT"),
-        ("Microsoft.Extensions.DependencyInjection.Abstractions", "10.0.14", "MIT"),
+        ("Microsoft.Extensions.DependencyInjection.Abstractions", "11.0.1", "MIT"),
         ("Microsoft.Extensions.DependencyModel", "10.0.2", "MIT"),
         ("Microsoft.Extensions.Logging", "5.0.0", "MIT"),
         ("Microsoft.Extensions.Logging.Abstractions", "5.0.0", "MIT"),
         ("Microsoft.Extensions.Options", "5.0.0", "MIT"),
         ("Microsoft.Extensions.Primitives", "5.0.0", "MIT"),
-        ("Spectre.Console.Ansi", "0.57.2", "MIT"),
+        ("Spectre.Console.Ansi", "0.58.0", "MIT"),
         ("System.IO.Hashing", "8.0.0", "MIT"),
         ("System.Security.Cryptography.Pkcs", "6.0.5", "MIT"),
         ("System.Security.Cryptography.Xml", "6.0.2", "MIT"),
@@ -256,6 +256,7 @@ public sealed class PackagingStaticTests
             "AGPL-3.0",
             "THIRD-PARTY-NOTICES.md",
             "v5.0.0",
+            "v5.0.1",
             "v4.0.1",
             "v3.2.2",
             "v3.0.3",
@@ -387,14 +388,14 @@ public sealed class PackagingStaticTests
         string script = Path.Combine(RepoRoot, "scripts", "verify-release-tag.sh");
         Assert.True(File.Exists(script), "scripts/verify-release-tag.sh must exist.");
 
-        ProcessResult ok = RunBash(bash, script, "v5.0.0");
+        ProcessResult ok = RunBash(bash, script, "v5.0.1");
         Assert.Equal(0, ok.ExitCode);
 
-        ProcessResult mismatch = RunBash(bash, script, "v5.0.1");
+        ProcessResult mismatch = RunBash(bash, script, "v5.0.2");
         Assert.NotEqual(0, mismatch.ExitCode);
         Assert.Contains("does not match", mismatch.StdErr, StringComparison.OrdinalIgnoreCase);
 
-        ProcessResult badPrefix = RunBash(bash, script, "5.0.0");
+        ProcessResult badPrefix = RunBash(bash, script, "5.0.1");
         Assert.NotEqual(0, badPrefix.ExitCode);
     }
 
