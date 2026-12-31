@@ -91,7 +91,7 @@ public sealed class PackagingStaticTests
     }
 
     [Fact]
-    public void CiWorkflowRunsPushAndPullRequestOnAllPlatforms()
+    public void CiWorkflowRunsPushAndPullRequestOnWindowsAndLinux()
     {
         string header = HeaderOf(CiYaml);
         Assert.Contains("push:", header, StringComparison.Ordinal);
@@ -101,7 +101,7 @@ public sealed class PackagingStaticTests
         string testJob = JobSection(CiYaml, "test");
         Assert.Contains("windows-latest", testJob, StringComparison.Ordinal);
         Assert.Contains("ubuntu-latest", testJob, StringComparison.Ordinal);
-        Assert.Contains("macos-latest", testJob, StringComparison.Ordinal);
+        Assert.DoesNotContain("macos-latest", testJob, StringComparison.Ordinal);
         Assert.Contains("dotnet restore --locked-mode", testJob, StringComparison.Ordinal);
         Assert.Contains("dotnet build -c Release --no-restore", testJob, StringComparison.Ordinal);
         Assert.Contains("-p:ContinuousIntegrationBuild=true", testJob, StringComparison.Ordinal);
@@ -193,7 +193,7 @@ public sealed class PackagingStaticTests
         string test = JobSection(ReleaseYaml, "test");
         Assert.Contains("windows-latest", test, StringComparison.Ordinal);
         Assert.Contains("ubuntu-latest", test, StringComparison.Ordinal);
-        Assert.Contains("macos-latest", test, StringComparison.Ordinal);
+        Assert.DoesNotContain("macos-latest", test, StringComparison.Ordinal);
         Assert.Contains("dotnet test tests/RanaPdfTool.Tests/RanaPdfTool.Tests.csproj -c Release --no-build", test, StringComparison.Ordinal);
     }
 

@@ -13,7 +13,7 @@ RanaPdfTool 是一个基于 .NET 10 的命令行工具，用于：
 
 > **5.0.0 是一次包含破坏性变更的主版本更新。** 默认冲突策略、退出码、DPI/EXIF 处理、提取顺序与命名、透明通道、取消行为和 PowerShell 脚本均有变化。升级前请阅读[5.0.0 迁移与破坏性变更](#500-迁移与破坏性变更)。
 
-支持平台：**Windows、macOS、Linux**。
+支持平台：**Windows、macOS、Linux**。自动化 CI 测试当前覆盖 **Windows 与 Linux**；macOS 不在当前 CI 矩阵中。
 
 > [!note]
 ## 安装与运行
@@ -372,7 +372,7 @@ if (-not $result.Succeeded) {
 
 | 版本号 | 发布日期 | 更新内容 |
 | --- | --- | --- |
-| v5.0.0 | 未发布 | 主版本更新：默认冲突策略改为 `fail` 并新增 `--on-conflict fail\|rename\|overwrite`；退出码统一为 0/1/2/130；`merge` 按 EXIF 自动定向、按图片 DPI（缺省 72）换算页面尺寸并支持 `--dpi`；PNG 默认合成白色背景、`--raw` 保留 alpha；JPEG 不重编码；新增 `--memory-budget`；`extract` 改为按内容流顺序遍历页面/Form/内联图片、页内去重、跳过 ImageMask，新增 `--raw` alpha/`/Decode` 语义与 `.dat` 兜底；`resize` 完整变换页面框、注释与 GoTo 目标并新增 `--password`；三个命令统一事务提交与部分成功语义、支持取消退出 130；新增 `--verbose`/`--quiet`；`extract`/`resize` 支持 `--password`；跨平台 PowerShell 7 脚本；新增 `global.json`（SDK 10.0.404）、三平台 CI、按 `v*` 标签发布、提交哈希版本与第三方许可声明。**包含破坏性变更，见下节。** |
+| v5.0.0 | 未发布 | 主版本更新：默认冲突策略改为 `fail` 并新增 `--on-conflict fail\|rename\|overwrite`；退出码统一为 0/1/2/130；`merge` 按 EXIF 自动定向、按图片 DPI（缺省 72）换算页面尺寸并支持 `--dpi`；PNG 默认合成白色背景、`--raw` 保留 alpha；JPEG 不重编码；新增 `--memory-budget`；`extract` 改为按内容流顺序遍历页面/Form/内联图片、页内去重、跳过 ImageMask，新增 `--raw` alpha/`/Decode` 语义与 `.dat` 兜底；`resize` 完整变换页面框、注释与 GoTo 目标并新增 `--password`；三个命令统一事务提交与部分成功语义、支持取消退出 130；新增 `--verbose`/`--quiet`；`extract`/`resize` 支持 `--password`；跨平台 PowerShell 7 脚本；新增 `global.json`（SDK 10.0.404）、Windows 与 Linux CI、按 `v*` 标签发布、提交哈希版本与第三方许可声明。**包含破坏性变更，见下节。** |
 | v4.2.7 | 2026-10-29 | 更新依赖至最新版本；适配 Spectre.Console.Cli 0.57.2 的 API 变更；升级 SixLabors.ImageSharp 至 4.1.3 并补充许可证说明；更新 Readme。 |
 | v4.2.6 | 2026-04-12 | 更新依赖并更新主 CommandExecute 方法；更新 Readme。 |
 | v4.2.5 | 2026-04-05 | 优化 AnsiConsole 扩展类；改进辅助脚本。 |
@@ -478,4 +478,4 @@ RanaPdfTool resize -f secret.pdf -p '<password>' --on-conflict rename
 - 测试项目位于 `tests/RanaPdfTool.Tests`（xUnit，`net10.0`），覆盖 CLI、输出事务、merge、extract、resize、PowerShell 脚本、打包与静态检查、Linux 渲染与性能。
 - 本地常规测试：`dotnet test tests/RanaPdfTool.Tests/RanaPdfTool.Tests.csproj -c Release --filter "Category!=Rendering&Category!=Performance"`。
 - 渲染测试（Linux，需要 Ghostscript）：`--filter "Category=Rendering"`；性能测试（Linux，需要 `/usr/bin/time -v`）：`--filter "Category=Performance"`。
-- CI 在每次 push 与 pull_request 上运行 Windows、Linux、macOS 三平台常规测试，并运行 Linux Rendering 与 Linux Performance 作业。发布仅由 `v*` 标签触发；发布前会校验 tag 与 `<Version>` 一致、Six Labors 许可到期、打包内容、`RanaPdfTool.deps.json` 与 SHA-256。
+- CI 在每次 push 与 pull_request 上运行 Windows 与 Linux 的常规测试，并运行 Linux Rendering 与 Linux Performance 作业（macOS 不在当前 CI 矩阵中）。发布仅由 `v*` 标签触发；发布前会校验 tag 与 `<Version>` 一致、Six Labors 许可到期、打包内容、`RanaPdfTool.deps.json` 与 SHA-256。
