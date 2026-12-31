@@ -60,7 +60,8 @@ public sealed class PackagingStaticTests
     {
         string path = Path.Combine(RepoRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
         Assert.True(File.Exists(path), "Expected repository file to exist: " + relativePath);
-        return File.ReadAllText(path);
+        // git may check YAML out with CRLF on Windows; parse a normalized LF view.
+        return File.ReadAllText(path).Replace("\r\n", "\n").Replace('\r', '\n');
     }
 
     private static string HeaderOf(string workflowYaml)
