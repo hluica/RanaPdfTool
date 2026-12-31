@@ -5,12 +5,12 @@ namespace RanaPdfTool.Tests;
 public sealed class CliContractTests
 {
     [Fact]
-    public async Task Version_Is500WithOptionalCommit()
+    public async Task Version_Is501WithOptionalCommit()
     {
         using var temp = new TemporaryDirectory();
         CliResult result = await CliRunner.RunAsync(temp.Path, "--version");
         Assert.Equal(0, result.ExitCode);
-        Assert.Matches(new Regex(@"^5\.0\.0(\+[0-9a-f]{40})?\r?\n?$"), result.Stdout);
+        Assert.Matches(new Regex(@"^5\.0\.1(\+[0-9a-f]{40})?\r?\n?$"), result.Stdout);
         Assert.Equal(string.Empty, result.Stderr);
     }
 

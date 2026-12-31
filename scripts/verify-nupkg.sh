@@ -66,14 +66,14 @@ deps="$work/tools/net10.0/any/RanaPdfTool.deps.json"
 [ -f "$deps" ] || fail "tools/net10.0/any/RanaPdfTool.deps.json is missing."
 
 for dependency in \
-  'itext/9.8.0' \
-  'itext.bouncy-castle-adapter/9.8.0' \
-  'Microsoft.Extensions.DependencyInjection/10.0.14' \
+  'itext/9.8.2' \
+  'itext.bouncy-castle-adapter/9.8.2' \
+  'Microsoft.Extensions.DependencyInjection/11.0.1' \
   'Microsoft.IO.RecyclableMemoryStream/4.0.1' \
   'NaturalSort.Extension/4.4.1' \
-  'SixLabors.ImageSharp/4.1.3' \
-  'Spectre.Console/0.57.2' \
-  'Spectre.Console.Cli/0.57.2' \
+  'SixLabors.ImageSharp/4.1.4' \
+  'Spectre.Console/0.58.0' \
+  'Spectre.Console.Cli/0.58.0' \
   'BouncyCastle.Cryptography/2.7.0'; do
   grep -qF "\"$dependency\"" "$deps" || fail "RanaPdfTool.deps.json is missing the expected dependency '$dependency'."
 done

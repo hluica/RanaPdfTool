@@ -2,7 +2,7 @@
 
 [![.NET 10.0](https://img.shields.io/badge/.NET-10.0-512BD4)](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE.txt)
-[![GitHub Release](https://img.shields.io/badge/release-v5.0.0-2ea44f)](https://github.com/hluica/RanaPdfTool/releases/latest)
+[![GitHub Release](https://img.shields.io/badge/release-v5.0.1-2ea44f)](https://github.com/hluica/RanaPdfTool/releases/latest)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/hluica/RanaPdfTool)
 
 RanaPdfTool 是一个基于 .NET 10 的命令行工具，用于：
@@ -11,11 +11,10 @@ RanaPdfTool 是一个基于 .NET 10 的命令行工具，用于：
 - `resize`：把 PDF 页面的可见宽度统一为 595.276 pt（A4 纸宽），同时保持各页比例；
 - `extract`：按页面内容流顺序提取 PDF 中实际绘制的图片。
 
-> **5.0.0 是一次包含破坏性变更的主版本更新。** 默认冲突策略、退出码、DPI/EXIF 处理、提取顺序与命名、透明通道、取消行为和 PowerShell 脚本均有变化。升级前请阅读[5.0.0 迁移与破坏性变更](#500-迁移与破坏性变更)。
+> **5.0.0 引入了一次包含破坏性变更的主版本更新（当前发布版本为 5.0.1，包含 5.0.0 的全部变更与依赖维护）。** 默认冲突策略、退出码、DPI/EXIF 处理、提取顺序与命名、透明通道、取消行为和 PowerShell 脚本均有变化。从 4.x 升级前请阅读[5.0.0 迁移与破坏性变更](#500-迁移与破坏性变更)。
 
 支持平台：**Windows、macOS、Linux**。自动化 CI 测试当前覆盖 **Windows 与 Linux**；macOS 不在当前 CI 矩阵中。
 
-> [!note]
 ## 安装与运行
 
 ### 前置条件
@@ -29,38 +28,38 @@ RanaPdfTool 是一个基于 .NET 10 的命令行工具，用于：
 
 ### 安装预编译工具
 
-发布资产只通过 GitHub Release 提供：`RanaPdfTool.5.0.0.nupkg` 与 `RanaPdfTool.5.0.0.nupkg.sha256`（不发布到 NuGet.org）。下载后先校验 SHA-256，再安装：
+发布资产只通过 GitHub Release 提供：`RanaPdfTool.5.0.1.nupkg` 与 `RanaPdfTool.5.0.1.nupkg.sha256`（不发布到 NuGet.org）。下载后先校验 SHA-256，再安装：
 
 ```powershell
 # 在下载目录中
 # Windows PowerShell：比对 Get-FileHash 与 .sha256 文件中的哈希
-Get-FileHash .\RanaPdfTool.5.0.0.nupkg -Algorithm SHA256
-Get-Content .\RanaPdfTool.5.0.0.nupkg.sha256
+Get-FileHash .\RanaPdfTool.5.0.1.nupkg -Algorithm SHA256
+Get-Content .\RanaPdfTool.5.0.1.nupkg.sha256
 
-dotnet tool install --global RanaPdfTool --add-source . --version 5.0.0
+dotnet tool install --global RanaPdfTool --add-source . --version 5.0.1
 RanaPdfTool --version
 ```
 
 ```bash
 # Linux
-sha256sum -c RanaPdfTool.5.0.0.nupkg.sha256
-dotnet tool install --global RanaPdfTool --add-source . --version 5.0.0
+sha256sum -c RanaPdfTool.5.0.1.nupkg.sha256
+dotnet tool install --global RanaPdfTool --add-source . --version 5.0.1
 
 # macOS
-shasum -a 256 -c RanaPdfTool.5.0.0.nupkg.sha256
-dotnet tool install --global RanaPdfTool --add-source . --version 5.0.0
+shasum -a 256 -c RanaPdfTool.5.0.1.nupkg.sha256
+dotnet tool install --global RanaPdfTool --add-source . --version 5.0.1
 ```
 
 - 安装需要 .NET SDK 提供的 `dotnet tool` 命令；运行工具本身只需要 .NET 10 运行时。
 - 工具命令名为 `RanaPdfTool`；全局工具默认安装到 `~/.dotnet/tools`（Windows 为 `%USERPROFILE%\.dotnet\tools`），请确保该目录在 `PATH` 中。
-- `--version` 输出 `5.0.0`；由 Git 工作区或 CI 构建且包含 `SourceRevisionId` 时输出 `5.0.0+<40 位小写十六进制提交哈希>`。`--version` 不访问网络、不读取配置文件。
+- `--version` 输出 `5.0.1`；由 Git 工作区或 CI 构建且包含 `SourceRevisionId` 时输出 `5.0.1+<40 位小写十六进制提交哈希>`。`--version` 不访问网络、不读取配置文件。
 
 ### 从源码构建与运行
 
 ```bash
 git clone https://github.com/hluica/RanaPdfTool.git
 cd RanaPdfTool
-git checkout v5.0.0
+git checkout v5.0.1
 
 dotnet --version                       # global.json 固定为 10.0.404
 dotnet restore --locked-mode           # 使用已提交的 packages.lock.json
@@ -91,7 +90,7 @@ dotnet run --project RanaPdfTool.csproj -- merge --help
 - 未知命令、未知选项、多余的位置参数、缺少必填项、类型转换失败、数值越界、互斥选项同时出现、非法 `--suffix` 等一律退出 2，并且在参数解析阶段结束：不扫描输入，不创建任何输出或临时文件。
 - `--verbose` 与 `--quiet` 互斥，同时出现退出 2。
 - `-h`/`--help` 与 `-v`/`--version` 输出到 stdout 并返回 0；每个命令的 `--help` 列出该命令全部选项、默认值、取值范围和互斥关系。
-- 发布/CI 构建的 `--version` 输出 `5.0.0+<40 位提交哈希>`；非 CI 构建可以只输出 `5.0.0`。
+- 发布/CI 构建的 `--version` 输出 `5.0.1+<40 位提交哈希>`；非 CI 构建可以只输出 `5.0.1`。
 
 ## merge
 
@@ -331,35 +330,35 @@ if (-not $result.Succeeded) {
 
 ## 依赖项
 
-以下为 5.0.0 工具项目的全部直接与传递运行时依赖，与最终 `RanaPdfTool.csproj` 及还原后 `dotnet list RanaPdfTool.csproj package --include-transitive` 的结果一致（21 个包）。许可证链接详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+以下为 5.0.1 工具项目的全部直接与传递运行时依赖，与最终 `RanaPdfTool.csproj` 及还原后 `dotnet list RanaPdfTool.csproj package --include-transitive` 的结果一致（21 个包）。许可证链接详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 ### 直接依赖
 
 | 包 | 版本 | 用途 |
 | --- | --- | --- |
-| itext | 9.8.0 | 读写 PDF、内容流解析、页面变换 |
-| itext.bouncy-castle-adapter | 9.8.0 | iText 的 Bouncy Castle 加密适配 |
-| Microsoft.Extensions.DependencyInjection | 10.0.14 | 依赖注入 |
+| itext | 9.8.2 | 读写 PDF、内容流解析、页面变换 |
+| itext.bouncy-castle-adapter | 9.8.2 | iText 的 Bouncy Castle 加密适配 |
+| Microsoft.Extensions.DependencyInjection | 11.0.1 | 依赖注入 |
 | Microsoft.IO.RecyclableMemoryStream | 4.0.1 | 池化内存流 |
 | NaturalSort.Extension | 4.4.1 | 自然排序比较器 |
-| SixLabors.ImageSharp | 4.1.3 | 图片编解码、方向与格式检测 |
-| Spectre.Console | 0.57.2 | 终端渲染 |
-| Spectre.Console.Cli | 0.57.2 | 命令行解析 |
+| SixLabors.ImageSharp | 4.1.4 | 图片编解码、方向与格式检测 |
+| Spectre.Console | 0.58.0 | 终端渲染 |
+| Spectre.Console.Cli | 0.58.0 | 命令行解析 |
 
 ### 传递依赖
 
 | 包 | 版本 |
 | --- | --- |
 | BouncyCastle.Cryptography | 2.7.0 |
-| itext.commons | 9.8.0 |
+| itext.commons | 9.8.2 |
 | Microsoft.DotNet.PlatformAbstractions | 1.1.0 |
-| Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.14 |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 11.0.1 |
 | Microsoft.Extensions.DependencyModel | 10.0.2 |
 | Microsoft.Extensions.Logging | 5.0.0 |
 | Microsoft.Extensions.Logging.Abstractions | 5.0.0 |
 | Microsoft.Extensions.Options | 5.0.0 |
 | Microsoft.Extensions.Primitives | 5.0.0 |
-| Spectre.Console.Ansi | 0.57.2 |
+| Spectre.Console.Ansi | 0.58.0 |
 | System.IO.Hashing | 8.0.0 |
 | System.Security.Cryptography.Pkcs | 6.0.5 |
 | System.Security.Cryptography.Xml | 6.0.2 |
@@ -368,10 +367,11 @@ if (-not $result.Succeeded) {
 
 ## 版本历史
 
-发布日期取对应 Git 标签日期（无标签的内部版本取提交日期）。v5.0.0 尚未发布，因此日期写为“未发布”；实际发布日由发布记录补充。
+发布日期取对应 Git 标签日期。v5.0.0 未单独发布，因此标注为“未发布”；首个公开发布版本为 v5.0.1（2026-12-31）。
 
 | 版本号 | 发布日期 | 更新内容 |
 | --- | --- | --- |
+| v5.0.1 | 2026-12-31 | 首个公开发布版本：包含 v5.0.0 的全部主版本变更；升级 itext / itext.bouncy-castle-adapter 至 9.8.2、SixLabors.ImageSharp 至 4.1.4、Microsoft.Extensions.DependencyInjection 至 11.0.1、Spectre.Console / Spectre.Console.Cli 至 0.58.0、Microsoft.NET.Test.Sdk 至 18.13.0、xunit.runner.visualstudio 至 4.0.2；升级 actions/checkout 至 7.0.1；CI 调整为 Windows 与 Linux；修复 ImageSharp 4.1.4 测试兼容性并更新依赖声明。 |
 | v5.0.0 | 未发布 | 主版本更新：默认冲突策略改为 `fail` 并新增 `--on-conflict fail\|rename\|overwrite`；退出码统一为 0/1/2/130；`merge` 按 EXIF 自动定向、按图片 DPI（缺省 72）换算页面尺寸并支持 `--dpi`；PNG 默认合成白色背景、`--raw` 保留 alpha；JPEG 不重编码；新增 `--memory-budget`；`extract` 改为按内容流顺序遍历页面/Form/内联图片、页内去重、跳过 ImageMask，新增 `--raw` alpha/`/Decode` 语义与 `.dat` 兜底；`resize` 完整变换页面框、注释与 GoTo 目标并新增 `--password`；三个命令统一事务提交与部分成功语义、支持取消退出 130；新增 `--verbose`/`--quiet`；`extract`/`resize` 支持 `--password`；跨平台 PowerShell 7 脚本；新增 `global.json`（SDK 10.0.404）、Windows 与 Linux CI、按 `v*` 标签发布、提交哈希版本与第三方许可声明。**包含破坏性变更，见下节。** |
 | v4.2.7 | 2026-10-29 | 更新依赖至最新版本；适配 Spectre.Console.Cli 0.57.2 的 API 变更；升级 SixLabors.ImageSharp 至 4.1.3 并补充许可证说明；更新 Readme。 |
 | v4.2.6 | 2026-04-12 | 更新依赖并更新主 CommandExecute 方法；更新 Readme。 |
@@ -409,7 +409,7 @@ if (-not $result.Succeeded) {
 
 ### 行为对照
 
-| 旧行为（4.2.7） | 新行为（5.0.0） | 用户/脚本迁移动作 |
+| 旧行为（4.2.7） | 新行为（5.0.0 起） | 用户/脚本迁移动作 |
 | --- | --- | --- |
 | 未知选项被忽略；命令/长选项大小写策略不统一；`--Raw` 被接受。 | 命令和选项大小写敏感；未知/多余参数退出 2。 | 修正全部拼写和大小写；不要把未知选项当作无操作。 |
 | 缺必填项输出空路径并以 1 退出。 | 缺必填项退出 2 并指明缺失选项。 | 脚本按缺参分支处理 2，不要当作运行时失败。 |
@@ -423,7 +423,7 @@ if (-not $result.Succeeded) {
 | extract/resize 无密码支持；错误暴露 iText 异常；resize 覆盖会删除既有 suffix 文件。 | 有 `--password`；错误简洁；覆盖使用唯一暂存、备份和回滚，绝不使用 suffix 文件作中间文件。 | 加密 PDF 传入 `-p`/`--password`；删除针对 suffix 文件被删除的依赖。 |
 | 覆盖旋转/裁切/链接页面时几何结果错误。 | 按页面几何语义完整变换，结果会与 4.2.7 不同。 | 重新生成历史产物并验证页面显示/链接；不要把旧 resize 输出当作参考基线。 |
 | Ctrl+C 直接终止并残留临时文件/0 字节输出；无取消退出码。 | 首次 Ctrl+C 协作取消，提交前退出 130 且无最终变更；提交开始后完成提交。 | 清理/调度脚本为 130 定义取消分支；不要重复发送信号期待旧行为。 |
-| `--version` 仅 `4.2.7`；无 `--dpi`/`--password`/`--on-conflict`/`--memory-budget`/`--verbose`/`--quiet`。 | 5.0.0；版本含提交哈希；提供上述全部选项。 | 更新脚本与依赖版本；按各命令的选项表传参。 |
+| `--version` 仅 `4.2.7`；无 `--dpi`/`--password`/`--on-conflict`/`--memory-budget`/`--verbose`/`--quiet`。 | 5.0.0 起（当前 5.0.1）；版本含提交哈希；提供上述全部选项。 | 更新脚本与依赖版本；按各命令的选项表传参。 |
 | PowerShell 脚本仅 Windows、失败仍退出 0、手工拼接引号。 | 三平台可用、参数数组调用、按 0/1/2 退出并保留子命令输出。 | 直接用 `pwsh` 运行；检查退出码；点源调用读取返回状态。 |
 
 ### 迁移命令示例
@@ -468,7 +468,7 @@ RanaPdfTool resize -f secret.pdf -p '<password>' --on-conflict rename
 
 由于 iText 的许可证限制，本项目使用 [AGPLv3（AGPL-3.0-only）](LICENSE.txt) 发布。
 
-- **对应源代码位置**：AGPL 要求的对应源码即本仓库 **v5.0.0** 标签：<https://github.com/hluica/RanaPdfTool/tree/v5.0.0>。发布包中的版本与 tag `v5.0.0` 一致。
+- **对应源代码位置**：AGPL 要求的对应源码即本仓库 **v5.0.1** 标签：<https://github.com/hluica/RanaPdfTool/tree/v5.0.1>。发布包中的版本与 tag `v5.0.1` 一致。
 - **第三方通知索引**：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) 逐项列出所有直接和传递依赖的实际名称、版本、许可证标识与链接（含仅测试使用的依赖）。发布包中同时包含 `LICENSE.txt`、`Readme.md` 与本文件。
 - **不执行 PDF 权限位**：本工具不把 PDF 的复制、修改、提取等权限位当作访问控制，也不检查这些限制；是否能打开或写入由 PDF 加密层与 iText 的读取能力决定。使用者须确保自己有权处理相关文件。
 - **Six Labors 许可说明**：[SixLabors.ImageSharp](https://github.com/SixLabors/ImageSharp) 4.x 采用 **Six Labors Split License**。自 4.x 起，直接依赖该库的项目在构建 Release 版本或执行 `dotnet pack` 时需要有效的 Six Labors 许可证：可将 `sixlabors.lic` 放在项目根目录，或通过 MSBuild 属性 `SixLaborsLicenseKey` 提供。Debug 构建在缺少许可证时仍可完成，但会输出警告。`sixlabors.lic` 是面向程序集范围的社区许可证密钥，保留在受版本控制的公开仓库中，但**不会**打进 NuGet 包。当前密钥的 `ExpiryDateUtc` 为 **2028-01-27**（UTC）；发布工作流在 `dotnet pack` 前调用 `scripts/check-sixlabors-license.sh` 校验到期时间：无法解析或已到期则失败，距到期不足 180 天时输出警告。许可证资格与免费社区许可证的申请方式请参阅 [Six Labors 许可页面](https://sixlabors.com/pricing/)。
