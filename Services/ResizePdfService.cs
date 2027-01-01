@@ -34,88 +34,46 @@ public sealed class ResizePdfService
         string inputPdfPath,
         string outputPdfPath,
         string? password,
-        IProgress<double>? progress,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(inputPdfPath);
         ArgumentException.ThrowIfNullOrEmpty(outputPdfPath);
-
-        return await Task.Run(
-            () => ResizeCore(inputPdfPath, outputPdfPath, password, progress, cancellationToken),
-            cancellationToken).ConfigureAwait(false);
-    }
-
-    private ResizeResult ResizeCore(
-        string inputPdfPath,
-        string outputPdfPath,
-        string? password,
-        IProgress<double>? progress,
-        CancellationToken cancellationToken)
-    {
         cancellationToken.ThrowIfCancellationRequested();
 
         if (PathsReferToSameFile(inputPdfPath, outputPdfPath))
             throw new OperationException("The output path must differ from the input PDF path.");
 
-        var failures = new List<ProcessingFailure>();
-        var geometries = new List<PageGeometry>();
-        int inputPageCount;
-
-        using (PdfReader reader = OpenReader(inputPdfPath, password))
-        {
-            using PdfDocument document = OpenDocument(reader, inputPdfPath, password, forWriting: false);
-            try
-            {
-                inputPageCount = document.GetNumberOfPages();
-            }
-            catch (Exception ex) when (ex is not OperationException and not PdfPasswordException and not OperationCanceledException)
-            {
-                throw new OperationException($"Could not read PDF '{inputPdfPath}'.", ex);
-            }
-
-            for (int pageNumber = 1; pageNumber <= inputPageCount; pageNumber++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                PdfPage page;
-                try
-                {
-                    page = document.GetPage(pageNumber);
-                }
-                catch (Exception ex) when (ex is not OperationException and not PdfPasswordException and not OperationCanceledException)
-                {
-                    throw new OperationException($"Could not read page {pageNumber} of PDF '{inputPdfPath}'.", ex);
-                }
-
-                _output?.Verbose($"{inputPdfPath}: page {pageNumber}: start");
-
-                PageGeometryResult geometryResult = PageGeometry.Create(ReadPageInput(page));
-                if (geometryResult.Geometry is null)
-                {
-                    failures.Add(new ProcessingFailure(inputPdfPath, geometryResult.Message, pageNumber));
-                    _output?.Verbose($"{inputPdfPath}: page {pageNumber}: failed");
-                }
-                else
-                {
-                    geometries.Add(geometryResult.Geometry);
-                    _output?.Verbose($"{inputPdfPath}: page {pageNumber}: ok");
-                }
-            }
-        }
+        int inputPageCount = ReadPageCount(inputPdfPath, password);
 
         if (inputPageCount == 0)
             return new ResizeResult(0, 0, 0, Array.Empty<ProcessingFailure>());
 
-        if (failures.Count > 0)
+        PageInspection inspection = await RunStageAsync(
+            "Inspecting pages",
+            inputPageCount,
+            handle => Task.Run(
+                () => InspectPages(inputPdfPath, password, inputPageCount, handle, cancellationToken),
+                cancellationToken)).ConfigureAwait(false);
+
+        if (inspection.Failures.Count > 0)
         {
             // A single invalid page means no PDF may be produced at all (UPDATE_GUIDE.md 3.10).
-            return new ResizeResult(inputPageCount, geometries.Count, 0, failures.ToArray());
+            return new ResizeResult(inputPageCount, inspection.Geometries.Count, 0, inspection.Failures.ToArray());
         }
 
         try
         {
-            TransformDocument(inputPdfPath, outputPdfPath, password, geometries, progress, cancellationToken);
-            VerifyOutput(outputPdfPath, inputPageCount);
+            await RunStageAsync(
+                "Resizing pages",
+                inputPageCount,
+                handle => Task.Run(
+                    () =>
+                    {
+                        TransformDocument(inputPdfPath, outputPdfPath, password, inspection.Geometries, handle, cancellationToken);
+                        VerifyOutput(outputPdfPath, inputPageCount);
+                        return true;
+                    },
+                    cancellationToken)).ConfigureAwait(false);
         }
         catch
         {
@@ -123,7 +81,72 @@ public sealed class ResizePdfService
             throw;
         }
 
-        return new ResizeResult(inputPageCount, geometries.Count, geometries.Count, Array.Empty<ProcessingFailure>());
+        return new ResizeResult(inputPageCount, inspection.Geometries.Count, inspection.Geometries.Count, Array.Empty<ProcessingFailure>());
+    }
+
+    private Task<T> RunStageAsync<T>(string description, long? total, Func<IProgressHandle, Task<T>> operation)
+        => _output is null
+            ? operation(NullProgressHandle.Instance)
+            : _output.RunStageAsync(description, total, operation);
+
+    private static int ReadPageCount(string inputPdfPath, string? password)
+    {
+        using PdfReader reader = OpenReader(inputPdfPath, password);
+        using PdfDocument document = OpenDocument(reader, inputPdfPath, password, forWriting: false);
+        try
+        {
+            return document.GetNumberOfPages();
+        }
+        catch (Exception ex) when (ex is not OperationException and not PdfPasswordException and not OperationCanceledException)
+        {
+            throw new OperationException($"Could not read PDF '{inputPdfPath}'.", ex);
+        }
+    }
+
+    private PageInspection InspectPages(
+        string inputPdfPath,
+        string? password,
+        int inputPageCount,
+        IProgressHandle? progress,
+        CancellationToken cancellationToken)
+    {
+        var failures = new List<ProcessingFailure>();
+        var geometries = new List<PageGeometry>();
+
+        using PdfReader reader = OpenReader(inputPdfPath, password);
+        using PdfDocument document = OpenDocument(reader, inputPdfPath, password, forWriting: false);
+        for (int pageNumber = 1; pageNumber <= inputPageCount; pageNumber++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            PdfPage page;
+            try
+            {
+                page = document.GetPage(pageNumber);
+            }
+            catch (Exception ex) when (ex is not OperationException and not PdfPasswordException and not OperationCanceledException)
+            {
+                throw new OperationException($"Could not read page {pageNumber} of PDF '{inputPdfPath}'.", ex);
+            }
+
+            _output?.Verbose($"{inputPdfPath}: page {pageNumber}: start");
+
+            PageGeometryResult geometryResult = PageGeometry.Create(ReadPageInput(page));
+            if (geometryResult.Geometry is null)
+            {
+                failures.Add(new ProcessingFailure(inputPdfPath, geometryResult.Message, pageNumber));
+                _output?.Verbose($"{inputPdfPath}: page {pageNumber}: failed");
+            }
+            else
+            {
+                geometries.Add(geometryResult.Geometry);
+                _output?.Verbose($"{inputPdfPath}: page {pageNumber}: ok");
+            }
+
+            progress?.Advance();
+        }
+
+        return new PageInspection(geometries, failures);
     }
 
     private static void TransformDocument(
@@ -131,7 +154,7 @@ public sealed class ResizePdfService
         string outputPdfPath,
         string? password,
         IReadOnlyList<PageGeometry> geometries,
-        IProgress<double>? progress,
+        IProgressHandle? progress,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -167,7 +190,7 @@ public sealed class ResizePdfService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 ApplyPageTransform(document.GetPage(pageNumber), geometries[pageNumber - 1], lookup, state);
-                progress?.Report(Math.Min(100.0, pageNumber * 100.0 / pageCount));
+                progress?.Advance();
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -736,6 +759,8 @@ public sealed class ResizePdfService
     }
 
     /// <summary>Looks up the page geometry for a destination's page reference.</summary>
+    private sealed record PageInspection(List<PageGeometry> Geometries, List<ProcessingFailure> Failures);
+
     private sealed class PageLookup
     {
         private readonly Dictionary<long, PageGeometry> _byReference = new();

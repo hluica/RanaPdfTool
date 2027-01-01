@@ -24,7 +24,6 @@ public sealed class ExtractionTests
             pdfPath,
             stagingDirectory,
             new ExtractServiceOptions(quality, raw, password),
-            null,
             cancellationToken);
 
     private static byte[] RgbSamples(params (byte R, byte G, byte B)[] pixels)

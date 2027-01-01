@@ -21,31 +21,40 @@ public sealed class PdfService(
         string outputPdfPath,
         string temporaryDirectory,
         MergeServiceOptions options,
-        IProgress<int>? progress = null,
         CancellationToken cancellationToken = default)
     {
         var paths = NodeHelper.GetAllFileLists(rootNode).SelectMany(list => list).ToList();
         if (paths.Count == 0)
             return new MergeResult(0, 0, [], []);
 
-        PreparedImageBatch batch = await _imagePreparer.PrepareAsync(paths, temporaryDirectory, options, cancellationToken);
+        PreparedImageBatch batch = await _output.RunStageAsync(
+            "Preparing images",
+            paths.Count,
+            handle => _imagePreparer.PrepareAsync(paths, temporaryDirectory, options, handle, cancellationToken));
         var composer = new PdfBookComposer(_output);
-        return composer.Compose(rootNode, batch, outputPdfPath, options, progress, cancellationToken);
+        int preparedCount = batch.Items.Count(item => item != null);
+        if (preparedCount == 0)
+            return composer.Compose(rootNode, batch, outputPdfPath, options, null, cancellationToken);
+
+        return await _output.RunStageAsync(
+            "Composing PDF",
+            preparedCount,
+            handle => Task.Run(
+                () => composer.Compose(rootNode, batch, outputPdfPath, options, handle, cancellationToken),
+                cancellationToken));
     }
 
     public Task<ResizeResult> ResizePdfPagesAsync(
         string inputPdfPath,
         string outputPdfPath,
         string? password,
-        IProgress<double>? progress = null,
         CancellationToken cancellationToken = default)
-        => _resizeService.ResizeAsync(inputPdfPath, outputPdfPath, password, progress, cancellationToken);
+        => _resizeService.ResizeAsync(inputPdfPath, outputPdfPath, password, cancellationToken);
 
     public Task<ExtractResult> ExtractImagesAsync(
         string inputPdfPath,
         string stagingDirectory,
         ExtractServiceOptions options,
-        IProgress<double>? progress = null,
         CancellationToken cancellationToken = default)
-        => _imageExtractor.ExtractAsync(inputPdfPath, stagingDirectory, options, progress, cancellationToken);
+        => _imageExtractor.ExtractAsync(inputPdfPath, stagingDirectory, options, cancellationToken);
 }

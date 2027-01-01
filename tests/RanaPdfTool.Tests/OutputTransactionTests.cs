@@ -131,6 +131,35 @@ public sealed class OutputTransactionTests
         Assert.True(File.Exists(staged));
     }
 
+    [Fact]
+    public void CommitCallback_ReportsEachPlacementAndIsolatesCallbackFailure()
+    {
+        using var temp = new TemporaryDirectory();
+        string targetA = temp.Combine("a.pdf");
+        string targetB = temp.Combine("b.pdf");
+        using OutputTransaction transaction = OutputTransaction.ForFileTarget(targetA);
+        string stagedA = transaction.GetStagedPath("a-new.pdf");
+        string stagedB = transaction.GetStagedPath("b-new.pdf");
+        File.WriteAllText(stagedA, "new-a");
+        File.WriteAllText(stagedB, "new-b");
+        var callbacks = new List<int>();
+
+        IReadOnlyList<string> committed = transaction.Commit(
+            [new PendingOutput(stagedA, targetA), new PendingOutput(stagedB, targetB)],
+            ConflictMode.Fail,
+            CancellationToken.None,
+            count =>
+            {
+                callbacks.Add(count);
+                throw new InvalidOperationException("Progress callbacks must not affect the transaction.");
+            });
+
+        Assert.Equal([1, 2], callbacks);
+        Assert.Equal(2, committed.Count);
+        Assert.Equal("new-a", File.ReadAllText(targetA));
+        Assert.Equal("new-b", File.ReadAllText(targetB));
+    }
+
     private sealed class FaultingFileSystem : IOutputFileSystem
     {
         private readonly PhysicalOutputFileSystem _inner = new();

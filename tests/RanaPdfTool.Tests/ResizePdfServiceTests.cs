@@ -14,9 +14,8 @@ public sealed class ResizePdfServiceTests
         string input,
         string output,
         string? password = null,
-        IProgress<double>? progress = null,
         CancellationToken cancellationToken = default)
-        => Service.ResizeAsync(input, output, password, progress, cancellationToken);
+        => Service.ResizeAsync(input, output, password, cancellationToken);
 
     private static double[] TransformRect(double[] rect, double left, double bottom, double scale)
     {
@@ -771,7 +770,7 @@ public sealed class ResizePdfServiceTests
     }
 
     [Fact]
-    public async Task Resize_ReportsMonotonicProgressEndingAt100()
+    public async Task Resize_ReportsInspectAndResizeStages()
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("input.pdf");
@@ -781,19 +780,28 @@ public sealed class ResizePdfServiceTests
             ResizePdfFixtures.AddPage(document, [0, 0, 100, 200]);
         });
         string output = temp.Combine("out.pdf");
-        var progress = new CollectingProgress();
+        var commandOutput = new FakeCommandOutput();
+        var service = new ResizePdfService(commandOutput);
 
-        ResizeResult result = await ResizeAsync(input, output, progress: progress);
+        ResizeResult result = await service.ResizeAsync(input, output, null, CancellationToken.None);
 
         Assert.Equal(2, result.OutputPageCount);
-        Assert.NotEmpty(progress.Values);
-        Assert.Equal(100, progress.Values[^1], 6);
-        for (int i = 0; i < progress.Values.Count; i++)
-        {
-            Assert.InRange(progress.Values[i], 0, 100);
-            if (i > 0)
-                Assert.True(progress.Values[i] >= progress.Values[i - 1]);
-        }
+        Assert.Collection(
+            commandOutput.Stages,
+            stage =>
+            {
+                Assert.Equal("Inspecting pages", stage.Description);
+                Assert.Equal(2, stage.Total);
+                Assert.Equal(2, stage.Advances);
+                Assert.True(stage.Completed);
+            },
+            stage =>
+            {
+                Assert.Equal("Resizing pages", stage.Description);
+                Assert.Equal(2, stage.Total);
+                Assert.Equal(2, stage.Advances);
+                Assert.True(stage.Completed);
+            });
     }
 
     [Fact]
@@ -882,14 +890,4 @@ public sealed class ResizePdfServiceTests
         Assert.Equal("Q", last.Trim());
     }
 
-    private sealed class CollectingProgress : IProgress<double>
-    {
-        public List<double> Values { get; } = [];
-
-        public void Report(double value)
-        {
-            lock (Values)
-                Values.Add(value);
-        }
-    }
 }

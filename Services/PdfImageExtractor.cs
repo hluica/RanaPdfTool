@@ -22,29 +22,15 @@ public sealed class PdfImageExtractor
         _output = output;
     }
 
-    public Task<ExtractResult> ExtractAsync(
+    public async Task<ExtractResult> ExtractAsync(
         string inputPdfPath,
         string stagingDirectory,
         ExtractServiceOptions options,
-        IProgress<double>? progress,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(inputPdfPath);
         ArgumentNullException.ThrowIfNull(stagingDirectory);
         ArgumentNullException.ThrowIfNull(options);
-
-        return Task.Run(
-            () => Extract(inputPdfPath, stagingDirectory, options, progress, cancellationToken),
-            cancellationToken);
-    }
-
-    private ExtractResult Extract(
-        string inputPdfPath,
-        string stagingDirectory,
-        ExtractServiceOptions options,
-        IProgress<double>? progress,
-        CancellationToken cancellationToken)
-    {
         cancellationToken.ThrowIfCancellationRequested();
 
         var readerProperties = new ReaderProperties();
@@ -72,7 +58,15 @@ public sealed class PdfImageExtractor
                 throw new OperationException($"Unable to open PDF '{Path.GetFileName(inputPdfPath)}': {SanitizeMessage(ex.Message)}", ex);
             }
 
-            return ExtractPages(document, pageCount, inputPdfPath, stagingDirectory, options, progress, cancellationToken);
+            if (pageCount <= 0)
+                return ExtractPages(document, pageCount, inputPdfPath, stagingDirectory, options, null, cancellationToken);
+
+            return await RunStageAsync(
+                "Extracting images",
+                pageCount,
+                handle => Task.Run(
+                    () => ExtractPages(document, pageCount, inputPdfPath, stagingDirectory, options, handle, cancellationToken),
+                    cancellationToken)).ConfigureAwait(false);
         }
         finally
         {
@@ -81,13 +75,18 @@ public sealed class PdfImageExtractor
         }
     }
 
+    private Task<T> RunStageAsync<T>(string description, long? total, Func<IProgressHandle, Task<T>> operation)
+        => _output is null
+            ? operation(NullProgressHandle.Instance)
+            : _output.RunStageAsync(description, total, operation);
+
     private ExtractResult ExtractPages(
         PdfDocument document,
         int pageCount,
         string inputPdfPath,
         string stagingDirectory,
         ExtractServiceOptions options,
-        IProgress<double>? progress,
+        IProgressHandle? progress,
         CancellationToken cancellationToken)
     {
         var files = new List<GeneratedFile>();
@@ -121,7 +120,7 @@ public sealed class PdfImageExtractor
                     inputPdfPath,
                     $"Page {pageNumber}: failed to parse page content: {SanitizeMessage(ex.Message)}",
                     pageNumber));
-                progress?.Report(pageNumber * 100.0 / pageCount);
+                progress?.Advance();
                 continue;
             }
 
@@ -181,7 +180,7 @@ public sealed class PdfImageExtractor
                 }
             }
 
-            progress?.Report(pageNumber * 100.0 / pageCount);
+            progress?.Advance();
         }
 
         if (files.Count == 0 && failures.Count == 0)

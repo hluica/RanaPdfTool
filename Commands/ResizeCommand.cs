@@ -57,7 +57,6 @@ public sealed class ResizeCommand(IPdfService pdfService, ICommandOutput output)
                 inputFile,
                 stagedPdf,
                 settings.Password,
-                new Progress<double>(_ => { }),
                 cancellationToken);
 
             _output.Info($"Processed {result.InputPageCount} page(s): {result.OutputPageCount} valid output page(s), {result.Failures.Count} failure(s).");

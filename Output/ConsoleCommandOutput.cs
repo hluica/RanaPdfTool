@@ -8,11 +8,13 @@ public sealed class ConsoleCommandOutput : ICommandOutput
 {
     private readonly IAnsiConsole _out;
     private readonly IAnsiConsole _error;
+    private readonly IProgressUi _progress;
 
-    public ConsoleCommandOutput(IAnsiConsole output, IAnsiConsole error)
+    public ConsoleCommandOutput(IAnsiConsole output, IAnsiConsole error, IProgressUi? progress = null)
     {
         _out = output;
         _error = error;
+        _progress = progress ?? NullProgressUi.Instance;
     }
 
     public bool IsVerbose { get; private set; }
@@ -81,6 +83,9 @@ public sealed class ConsoleCommandOutput : ICommandOutput
 
     public void WriteException(Exception exception)
         => _error.WriteException(exception, ExceptionFormats.ShortenEverything);
+
+    public Task<T> RunStageAsync<T>(string description, long? total, Func<IProgressHandle, Task<T>> operation)
+        => _progress.RunStageAsync(!IsQuiet && !IsVerbose, description, total, operation);
 
     private static string Safe(string text)
         => Markup.Escape(PathHelper.SanitizeForDisplay(text));
