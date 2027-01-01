@@ -53,7 +53,8 @@ public sealed class OutputTransaction : IDisposable
     public IReadOnlyList<string> Commit(
         IReadOnlyList<PendingOutput> outputs,
         ConflictMode mode,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<int>? onItemPlaced = null)
     {
         if (_disposed)
             throw new ObjectDisposedException(nameof(OutputTransaction));
@@ -134,6 +135,8 @@ public sealed class OutputTransaction : IDisposable
             {
                 _fs.MoveEntry(placement.StagedPath, placement.FinalPath);
                 placed.Add(placement);
+                if (onItemPlaced != null)
+                    TryRun(() => onItemPlaced(placed.Count));
             }
 
             // Success: discard backups and staging only after every file is in place.

@@ -257,6 +257,7 @@ public sealed class PackagingStaticTests
             "THIRD-PARTY-NOTICES.md",
             "v5.0.0",
             "v5.0.1",
+            "v5.1.0",
             "v4.0.1",
             "v3.2.2",
             "v3.0.3",
@@ -276,6 +277,18 @@ public sealed class PackagingStaticTests
             "内存预算",
             "书签",
             "统一提交事务",
+            "进度显示",
+            "Scanning",
+            "Preparing images",
+            "Composing PDF",
+            "Extracting images",
+            "Validating images",
+            "Committing",
+            "Inspecting pages",
+            "Resizing pages",
+            "NO_COLOR",
+            "TERM=dumb",
+            "AutoClear(true)",
         ];
 
         foreach (string token in required)
@@ -388,14 +401,14 @@ public sealed class PackagingStaticTests
         string script = Path.Combine(RepoRoot, "scripts", "verify-release-tag.sh");
         Assert.True(File.Exists(script), "scripts/verify-release-tag.sh must exist.");
 
-        ProcessResult ok = RunBash(bash, script, "v5.0.1");
+        ProcessResult ok = RunBash(bash, script, "v5.1.0");
         Assert.Equal(0, ok.ExitCode);
 
-        ProcessResult mismatch = RunBash(bash, script, "v5.0.2");
+        ProcessResult mismatch = RunBash(bash, script, "v5.1.1");
         Assert.NotEqual(0, mismatch.ExitCode);
         Assert.Contains("does not match", mismatch.StdErr, StringComparison.OrdinalIgnoreCase);
 
-        ProcessResult badPrefix = RunBash(bash, script, "5.0.1");
+        ProcessResult badPrefix = RunBash(bash, script, "5.1.0");
         Assert.NotEqual(0, badPrefix.ExitCode);
     }
 

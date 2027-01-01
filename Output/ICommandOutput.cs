@@ -15,4 +15,5 @@ public interface ICommandOutput
     void Verbose(string text);
     void Failure(string sourcePath, string message, int? pageNumber = null, int? imageNumber = null);
     void WriteException(Exception exception);
+    Task<T> RunStageAsync<T>(string description, long? total, Func<IProgressHandle, Task<T>> operation);
 }

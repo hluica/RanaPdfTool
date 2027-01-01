@@ -52,9 +52,9 @@ public sealed class ServiceContractTests
         using var temp = new TemporaryDirectory();
         var fake = new FakePdfService
         {
-            MergeHandler = (_, _, _, _, _, _) => throw new Xunit.Sdk.XunitException("merge service must not run"),
-            ResizeHandler = (_, _, _, _, _) => throw new Xunit.Sdk.XunitException("resize service must not run"),
-            ExtractHandler = (_, _, _, _, _) => throw new Xunit.Sdk.XunitException("extract service must not run"),
+            MergeHandler = (_, _, _, _, _) => throw new Xunit.Sdk.XunitException("merge service must not run"),
+            ResizeHandler = (_, _, _, _) => throw new Xunit.Sdk.XunitException("resize service must not run"),
+            ExtractHandler = (_, _, _, _) => throw new Xunit.Sdk.XunitException("extract service must not run"),
         };
         using var cts = new CancellationTokenSource();
         cts.Cancel();

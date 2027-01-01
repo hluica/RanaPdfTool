@@ -31,9 +31,26 @@ public static class Program
 
     public static async Task<int> Main(string[] args)
     {
-        IAnsiConsole stdout = CreateConsole(Console.Out, Console.IsOutputRedirected);
-        IAnsiConsole stderr = CreateConsole(Console.Error, Console.IsErrorRedirected);
-        var output = new ConsoleCommandOutput(stdout, stderr);
+        bool outputIsTerminal = !Console.IsOutputRedirected;
+        bool errorIsTerminal = !Console.IsErrorRedirected;
+        bool outputUsesColor = ConsoleOutputCapabilities.DetectForStdout();
+        bool errorUsesColor = ConsoleOutputCapabilities.DetectForStderr();
+        IAnsiConsole stdout = ConsoleOutputFactory.Create(
+            Console.Out,
+            outputUsesColor,
+            outputIsTerminal,
+            outputIsTerminal ? null : 8192);
+        IAnsiConsole stderr = ConsoleOutputFactory.Create(
+            Console.Error,
+            errorUsesColor,
+            errorIsTerminal,
+            errorIsTerminal ? null : 8192);
+        IProgressUi progressUi = ProgressUiFactory.CreateForStdout(
+            Console.Out,
+            outputIsTerminal,
+            outputUsesColor,
+            GetTerminalWidth());
+        var output = new ConsoleCommandOutput(stdout, stderr, progressUi);
         bool verbose = args.Contains("--verbose", StringComparer.Ordinal);
         bool quiet = args.Contains("--quiet", StringComparer.Ordinal);
         output.Configure(verbose, quiet);
@@ -138,26 +155,23 @@ public static class Program
         }
     }
 
-    private static IAnsiConsole CreateConsole(TextWriter writer, bool redirected)
+    private static int GetTerminalWidth()
     {
-        bool noColor = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR"));
-        bool disableColor = noColor || redirected;
-        IAnsiConsole console = AnsiConsole.Create(new AnsiConsoleSettings
+        try
         {
-            Ansi = disableColor ? AnsiSupport.No : AnsiSupport.Detect,
-            ColorSystem = disableColor ? ColorSystemSupport.NoColors : ColorSystemSupport.Detect,
-            Out = new AnsiConsoleOutput(writer),
-        });
-        // Redirected output is consumed by scripts; never wrap a message or file URI across lines.
-        if (redirected)
-            console.Profile.Width = 8192;
-        return console;
+            int width = Console.WindowWidth;
+            return width > 0 ? width : 80;
+        }
+        catch
+        {
+            return 80;
+        }
     }
 
     private static string GetAppVersion()
     {
         string? version = Assembly.GetExecutingAssembly()
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        return !string.IsNullOrWhiteSpace(version) ? version : "5.0.1";
+        return !string.IsNullOrWhiteSpace(version) ? version : "5.1.0";
     }
 }

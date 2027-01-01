@@ -22,7 +22,7 @@ public sealed class PdfBookComposer(ICommandOutput output)
         PreparedImageBatch batch,
         string outputPdfPath,
         MergeServiceOptions options,
-        IProgress<int>? progress,
+        IProgressHandle? progress,
         CancellationToken cancellationToken)
     {
         var failures = new List<ProcessingFailure>(batch.Failures);
@@ -39,7 +39,6 @@ public sealed class PdfBookComposer(ICommandOutput output)
             return new MergeResult(0, candidateCount, failures, []);
 
         int pageCount = 0;
-        int completed = 0;
         var memoryBudget = new MemoryBudget(checked((long)options.MemoryBudgetMiB * 1024L * 1024L));
 
         try
@@ -59,11 +58,7 @@ public sealed class PdfBookComposer(ICommandOutput output)
                     cancellationToken.ThrowIfCancellationRequested();
                     PreparedImage? prepared = bySource.GetValueOrDefault(sourcePath);
                     if (prepared == null)
-                    {
-                        completed++;
-                        progress?.Report(completed);
                         continue;
-                    }
 
                     PdfPage? page = null;
                     IDisposable? budgetLease = null;
@@ -102,8 +97,7 @@ public sealed class PdfBookComposer(ICommandOutput output)
                         budgetLease?.Dispose();
                         if (prepared.ConvertedToJpeg && !string.Equals(prepared.ImagePath, prepared.SourcePath, StringComparison.Ordinal))
                             TryDelete(prepared.ImagePath);
-                        completed++;
-                        progress?.Report(completed);
+                        progress?.Advance();
                     }
                 }
 

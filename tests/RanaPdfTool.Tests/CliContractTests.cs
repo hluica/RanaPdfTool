@@ -5,12 +5,12 @@ namespace RanaPdfTool.Tests;
 public sealed class CliContractTests
 {
     [Fact]
-    public async Task Version_Is501WithOptionalCommit()
+    public async Task Version_Is510WithOptionalCommit()
     {
         using var temp = new TemporaryDirectory();
         CliResult result = await CliRunner.RunAsync(temp.Path, "--version");
         Assert.Equal(0, result.ExitCode);
-        Assert.Matches(new Regex(@"^5\.0\.1(\+[0-9a-f]{40})?\r?\n?$"), result.Stdout);
+        Assert.Matches(new Regex(@"^5\.1\.0(\+[0-9a-f]{40})?\r?\n?$"), result.Stdout);
         Assert.Equal(string.Empty, result.Stderr);
     }
 
@@ -108,6 +108,7 @@ public sealed class CliContractTests
         Assert.Contains("--dpi", mergeHelp.Stdout);
         CliResult extractHelp = await CliRunner.RunAsync(temp.Path, "extract", "--help");
         Assert.Contains("--password", extractHelp.Stdout);
+        Assert.Contains("progress", mergeHelp.Stdout, StringComparison.OrdinalIgnoreCase);
         CliResult resizeHelp = await CliRunner.RunAsync(temp.Path, "resize", "--help");
         Assert.Contains("--suffix", resizeHelp.Stdout);
         Assert.Contains("--on-conflict", resizeHelp.Stdout);

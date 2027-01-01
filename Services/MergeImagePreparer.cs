@@ -15,6 +15,7 @@ public sealed class MergeImagePreparer(IImageService imageService, ICommandOutpu
         IReadOnlyList<string> paths,
         string temporaryDirectory,
         MergeServiceOptions options,
+        IProgressHandle? progress,
         CancellationToken cancellationToken)
     {
         var items = new PreparedImage?[paths.Count];
@@ -68,6 +69,11 @@ public sealed class MergeImagePreparer(IImageService imageService, ICommandOutpu
                 {
                     failures[index] = new ProcessingFailure(path, ex.Message);
                     _output.Verbose($"{path}: failed");
+                }
+                finally
+                {
+                    if (!token.IsCancellationRequested)
+                        progress?.Advance();
                 }
             });
 

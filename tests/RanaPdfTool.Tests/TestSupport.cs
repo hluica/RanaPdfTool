@@ -76,6 +76,8 @@ public static class CliRunner
 
 public sealed class FakeCommandOutput : ICommandOutput
 {
+    private readonly object _stageGate = new();
+
     public List<string> Infos { get; } = [];
     public List<string> Successes { get; } = [];
     public List<string> Warnings { get; } = [];
@@ -84,6 +86,7 @@ public sealed class FakeCommandOutput : ICommandOutput
     public List<string> VerboseMessages { get; } = [];
     public List<string> Partials { get; } = [];
     public List<string> Failures { get; } = [];
+    public List<RecordedProgressStage> Stages { get; } = [];
     public bool IsVerbose { get; private set; }
     public bool IsQuiet { get; private set; }
 
@@ -102,23 +105,66 @@ public sealed class FakeCommandOutput : ICommandOutput
     public void Verbose(string text) { if (IsVerbose) VerboseMessages.Add(text); }
     public void Failure(string sourcePath, string message, int? pageNumber = null, int? imageNumber = null) => Failures.Add($"{sourcePath}: {message}");
     public void WriteException(Exception exception) => Errors.Add(exception.ToString());
+
+    public async Task<T> RunStageAsync<T>(string description, long? total, Func<IProgressHandle, Task<T>> operation)
+    {
+        if (IsQuiet || IsVerbose || (total is long count && count <= 0))
+            return await operation(NullProgressHandle.Instance);
+
+        var stage = new RecordedProgressStage(description, total);
+        lock (_stageGate)
+            Stages.Add(stage);
+
+        try
+        {
+            return await operation(new RecordedProgressHandle(stage));
+        }
+        finally
+        {
+            stage.MarkCompleted();
+        }
+    }
+}
+
+public sealed class RecordedProgressStage(string description, long? total)
+{
+    private long _advances;
+    private int _completed;
+
+    public string Description { get; } = description;
+    public long? Total { get; } = total;
+    public long Advances => Interlocked.Read(ref _advances);
+    public bool Completed => Volatile.Read(ref _completed) != 0;
+
+    public void Advance(long amount)
+    {
+        if (amount > 0)
+            Interlocked.Add(ref _advances, amount);
+    }
+
+    public void MarkCompleted() => Interlocked.Exchange(ref _completed, 1);
+}
+
+internal sealed class RecordedProgressHandle(RecordedProgressStage stage) : IProgressHandle
+{
+    public void Advance(long amount = 1) => stage.Advance(amount);
 }
 
 public sealed class FakePdfService : IPdfService
 {
-    public Func<DirectoryNode, string, string, MergeServiceOptions, IProgress<int>?, CancellationToken, Task<MergeResult>>? MergeHandler { get; set; }
-    public Func<string, string, string?, IProgress<double>?, CancellationToken, Task<ResizeResult>>? ResizeHandler { get; set; }
-    public Func<string, string, ExtractServiceOptions, IProgress<double>?, CancellationToken, Task<ExtractResult>>? ExtractHandler { get; set; }
+    public Func<DirectoryNode, string, string, MergeServiceOptions, CancellationToken, Task<MergeResult>>? MergeHandler { get; set; }
+    public Func<string, string, string?, CancellationToken, Task<ResizeResult>>? ResizeHandler { get; set; }
+    public Func<string, string, ExtractServiceOptions, CancellationToken, Task<ExtractResult>>? ExtractHandler { get; set; }
 
-    public Task<MergeResult> MergeImagesToPdfAsync(DirectoryNode rootNode, string outputPdfPath, string temporaryDirectory, MergeServiceOptions options, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
-        => MergeHandler?.Invoke(rootNode, outputPdfPath, temporaryDirectory, options, progress, cancellationToken)
+    public Task<MergeResult> MergeImagesToPdfAsync(DirectoryNode rootNode, string outputPdfPath, string temporaryDirectory, MergeServiceOptions options, CancellationToken cancellationToken = default)
+        => MergeHandler?.Invoke(rootNode, outputPdfPath, temporaryDirectory, options, cancellationToken)
             ?? Task.FromResult(new MergeResult(0, 0, [], []));
 
-    public Task<ResizeResult> ResizePdfPagesAsync(string inputPdfPath, string outputPdfPath, string? password, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
-        => ResizeHandler?.Invoke(inputPdfPath, outputPdfPath, password, progress, cancellationToken)
+    public Task<ResizeResult> ResizePdfPagesAsync(string inputPdfPath, string outputPdfPath, string? password, CancellationToken cancellationToken = default)
+        => ResizeHandler?.Invoke(inputPdfPath, outputPdfPath, password, cancellationToken)
             ?? Task.FromResult(new ResizeResult(0, 0, 0, []));
 
-    public Task<ExtractResult> ExtractImagesAsync(string inputPdfPath, string stagingDirectory, ExtractServiceOptions options, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
-        => ExtractHandler?.Invoke(inputPdfPath, stagingDirectory, options, progress, cancellationToken)
+    public Task<ExtractResult> ExtractImagesAsync(string inputPdfPath, string stagingDirectory, ExtractServiceOptions options, CancellationToken cancellationToken = default)
+        => ExtractHandler?.Invoke(inputPdfPath, stagingDirectory, options, cancellationToken)
             ?? Task.FromResult(new ExtractResult(0, 0, [], [], []));
 }

@@ -56,7 +56,12 @@ public sealed class MergeCommand(IPdfService pdfService, ICommandOutput output) 
 
             var comparer = StringComparer.OrdinalIgnoreCase.WithNaturalSort();
             _output.Info("Scanning source directory...");
-            DirectoryScanResult scan = NodeHelper.BuildDirectoryTree(new DirectoryInfo(sourceDirectory), comparer, cancellationToken);
+            DirectoryScanResult scan = await _output.RunStageAsync(
+                "Scanning",
+                null,
+                _ => Task.Run(
+                    () => NodeHelper.BuildDirectoryTree(new DirectoryInfo(sourceDirectory), comparer, cancellationToken),
+                    cancellationToken));
             foreach (string warning in scan.Warnings)
                 _output.Warning(warning);
 
@@ -87,7 +92,6 @@ public sealed class MergeCommand(IPdfService pdfService, ICommandOutput output) 
                 stagedPdf,
                 tempDirectory.Path,
                 options,
-                new Progress<int>(_ => { }),
                 cancellationToken);
 
             var failures = new List<ProcessingFailure>(scan.Failures);

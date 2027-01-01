@@ -17,7 +17,6 @@ public sealed class ExtractionFixtureTests
             pdfPath,
             stagingDirectory,
             new ExtractServiceOptions(90, raw, null),
-            null,
             CancellationToken.None);
 
     private static byte[] Rgb(params (byte R, byte G, byte B)[] pixels)

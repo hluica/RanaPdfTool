@@ -43,27 +43,38 @@ public sealed class ExtractCommand(IPdfService pdfService, ICommandOutput output
                 inputFile,
                 transaction.StagingRoot,
                 options,
-                new Progress<double>(_ => { }),
                 cancellationToken);
 
             foreach (string warning in result.Warnings)
                 _output.Warning(warning);
 
             var failures = new List<ProcessingFailure>(result.Failures);
-            var pending = new List<PendingOutput>();
-            foreach (GeneratedFile file in result.Files)
-            {
-                string finalPath = Path.Combine(finalOutputDirectory, file.FileName);
-                try
-                {
-                    OutputValidator.ValidateImage(file.StagedPath);
-                    pending.Add(new PendingOutput(file.StagedPath, finalPath));
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    failures.Add(new ProcessingFailure(finalPath, ex.Message));
-                }
-            }
+            List<PendingOutput> pending = result.Files.Count == 0
+                ? []
+                : await _output.RunStageAsync(
+                    "Validating images",
+                    result.Files.Count,
+                    handle => Task.Run(() =>
+                    {
+                        var validated = new List<PendingOutput>();
+                        foreach (GeneratedFile file in result.Files)
+                        {
+                            string finalPath = Path.Combine(finalOutputDirectory, file.FileName);
+                            try
+                            {
+                                OutputValidator.ValidateImage(file.StagedPath);
+                                validated.Add(new PendingOutput(file.StagedPath, finalPath));
+                            }
+                            catch (Exception ex) when (ex is not OperationCanceledException)
+                            {
+                                failures.Add(new ProcessingFailure(finalPath, ex.Message));
+                            }
+
+                            handle.Advance();
+                        }
+
+                        return validated;
+                    }));
 
             _output.Info($"Scanned {result.PageCount} page(s), selected {result.ExtractedCount} image(s), failed {failures.Count} item(s).");
 
@@ -77,7 +88,14 @@ public sealed class ExtractCommand(IPdfService pdfService, ICommandOutput output
             }
 
             ConflictMode mode = ParseConflictMode(settings.OnConflict);
-            IReadOnlyList<string> committed = transaction.Commit(pending, mode, cancellationToken);
+            IReadOnlyList<string> committed = await _output.RunStageAsync(
+                "Committing",
+                pending.Count,
+                handle => Task.Run(() => transaction.Commit(
+                    pending,
+                    mode,
+                    cancellationToken,
+                    _ => handle.Advance())));
 
             if (failures.Count == 0)
             {
