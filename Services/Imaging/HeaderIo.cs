@@ -9,7 +9,8 @@ internal static class HeaderIo
         while (total < buffer.Length)
         {
             int read = stream.Read(buffer[total..]);
-            if (read == 0) break;
+            if (read == 0)
+                break;
             total += read;
         }
 
@@ -18,10 +19,11 @@ internal static class HeaderIo
 
     public static void Skip(Stream stream, long count)
     {
-        if (count <= 0) return;
+        if (count <= 0)
+            return;
         if (stream.CanSeek)
         {
-            stream.Seek(count, SeekOrigin.Current);
+            _ = stream.Seek(count, SeekOrigin.Current);
             return;
         }
 
@@ -30,7 +32,8 @@ internal static class HeaderIo
         {
             int chunk = (int)Math.Min(count, buffer.Length);
             int read = stream.Read(buffer[..chunk]);
-            if (read == 0) break;
+            if (read == 0)
+                break;
             count -= read;
         }
     }

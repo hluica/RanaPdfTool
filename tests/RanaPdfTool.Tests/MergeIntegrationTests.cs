@@ -27,25 +27,25 @@ public sealed class MergeIntegrationTests
         WritePng(Path.Combine(source, "alpha.png"), 64, 64, image =>
         {
             for (int y = 0; y < image.Height; y++)
-            for (int x = 0; x < image.Width; x++)
-                image[x, y] = x < image.Width / 2
-                    ? new Rgba32(0, 0, 255, 0)
-                    : new Rgba32(0, 0, 0, 128);
+                for (int x = 0; x < image.Width; x++)
+                    image[x, y] = x < image.Width / 2
+                        ? new Rgba32(0, 0, 255, 0)
+                        : new Rgba32(0, 0, 0, 128);
         });
         string destination = temp.Combine("book.pdf");
 
-        CliResult merge = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination);
+        var merge = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination);
         Assert.Equal(0, merge.ExitCode);
         Assert.Contains("[SUCCESS]", merge.Stdout);
 
         string extracted = temp.Combine("out");
-        CliResult extract = await CliRunner.RunAsync(temp.Path, "extract", "-f", destination, "-d", extracted, "--raw");
+        var extract = await CliRunner.RunAsync(temp.Path, "extract", "-f", destination, "-d", extracted, "--raw");
         Assert.Equal(0, extract.ExitCode);
         string file = Path.Combine(extracted, "page_1_img_1.jpg");
         Assert.True(File.Exists(file));
-        using Image<Rgb24> image = Image.Load<Rgb24>(file);
-        Rgb24 white = image[8, image.Height / 2];
-        Rgb24 half = image[image.Width - 8, image.Height / 2];
+        using var image = Image.Load<Rgb24>(file);
+        var white = image[8, image.Height / 2];
+        var half = image[image.Width - 8, image.Height / 2];
         Assert.InRange(white.R, 250, 255);
         Assert.InRange(white.G, 250, 255);
         Assert.InRange(white.B, 250, 255);
@@ -63,19 +63,19 @@ public sealed class MergeIntegrationTests
         WritePng(Path.Combine(source, "alpha.png"), 32, 32, image =>
         {
             for (int y = 0; y < image.Height; y++)
-            for (int x = 0; x < image.Width; x++)
-                image[x, y] = x < image.Width / 2 ? new Rgba32(255, 0, 0, 0) : new Rgba32(0, 255, 0, 255);
+                for (int x = 0; x < image.Width; x++)
+                    image[x, y] = x < image.Width / 2 ? new Rgba32(255, 0, 0, 0) : new Rgba32(0, 255, 0, 255);
         });
         string destination = temp.Combine("book.pdf");
-        CliResult merge = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination, "--raw");
+        var merge = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination, "--raw");
         Assert.Equal(0, merge.ExitCode);
 
         string extracted = temp.Combine("out");
-        CliResult extract = await CliRunner.RunAsync(temp.Path, "extract", "-f", destination, "-d", extracted, "--raw");
+        var extract = await CliRunner.RunAsync(temp.Path, "extract", "-f", destination, "-d", extracted, "--raw");
         Assert.Equal(0, extract.ExitCode);
         string file = Path.Combine(extracted, "page_1_img_1.png");
         Assert.True(File.Exists(file));
-        using Image<Rgba32> image = Image.Load<Rgba32>(file);
+        using var image = Image.Load<Rgba32>(file);
         Assert.Equal(0, image[4, image.Height / 2].A);
         Assert.Equal(255, image[image.Width - 4, image.Height / 2].A);
     }
@@ -98,7 +98,7 @@ public sealed class MergeIntegrationTests
         });
         string destination = temp.Combine("book.pdf");
 
-        CliResult merge = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination);
+        var merge = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination);
         Assert.Equal(0, merge.ExitCode);
         (double width, double height, int pages) = ReadPage(destination);
         Assert.Equal(1, pages);
@@ -106,7 +106,7 @@ public sealed class MergeIntegrationTests
         Assert.InRange(height, 95.99, 96.01);
 
         string extracted = temp.Combine("out");
-        CliResult extract = await CliRunner.RunAsync(temp.Path, "extract", "-f", destination, "-d", extracted, "--raw");
+        var extract = await CliRunner.RunAsync(temp.Path, "extract", "-f", destination, "-d", extracted, "--raw");
         Assert.Equal(0, extract.ExitCode);
         Assert.Equal(original, await File.ReadAllBytesAsync(Path.Combine(extracted, "page_1_img_1.jpg")));
     }
@@ -117,18 +117,18 @@ public sealed class MergeIntegrationTests
         using var temp = new TemporaryDirectory();
         string source = temp.Combine("src");
         _ = Directory.CreateDirectory(source);
-        WriteJpeg(Path.Combine(source, "phone.jpg"), 400, 300, image =>
+        _ = WriteJpeg(Path.Combine(source, "phone.jpg"), 400, 300, image =>
         {
             var exif = new ExifProfile();
             exif.SetValue(ExifTag.Orientation, (ushort)6);
             image.Metadata.ExifProfile = exif;
         });
         string destination = temp.Combine("book.pdf");
-        CliResult merge = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination, "--resize");
+        var merge = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination, "--resize");
         Assert.Equal(0, merge.ExitCode);
         (double width, double height, _) = ReadPage(destination);
         Assert.InRange(width, 595.26, 595.29);
-        Assert.InRange(height, 595.276 * 400.0 / 300.0 - 0.02, 595.276 * 400.0 / 300.0 + 0.02);
+        Assert.InRange(height, (595.276 * 400.0 / 300.0) - 0.02, (595.276 * 400.0 / 300.0) + 0.02);
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public sealed class MergeIntegrationTests
         using var temp = new TemporaryDirectory();
         string source = temp.Combine("src");
         _ = Directory.CreateDirectory(source);
-        WriteJpeg(System.IO.Path.Combine(source, "image.jpg"), 400, 300, image =>
+        _ = WriteJpeg(System.IO.Path.Combine(source, "image.jpg"), 400, 300, image =>
         {
             image.Metadata.HorizontalResolution = 300;
             image.Metadata.VerticalResolution = 300;
@@ -173,7 +173,7 @@ public sealed class MergeIntegrationTests
         });
         string destination = temp.Combine("book.pdf");
 
-        CliResult result = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination, "--dpi", "72");
+        var result = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination, "--dpi", "72");
         Assert.Equal(0, result.ExitCode);
         (double width, double height, _) = ReadPage(destination);
         Assert.InRange(width, 399.99, 400.01);
@@ -189,7 +189,7 @@ public sealed class MergeIntegrationTests
         string occupied = temp.Combine("book.pdf");
         _ = Directory.CreateDirectory(occupied);
 
-        CliResult result = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", occupied);
+        var result = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", occupied);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("[WARNING]", result.Stderr);
@@ -205,7 +205,7 @@ public sealed class MergeIntegrationTests
         await File.WriteAllTextAsync(Path.Combine(source, "bad.jpg"), "not an image");
         string destination = temp.Combine("out", "book.pdf");
 
-        CliResult result = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination);
+        var result = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("[WARNING]", result.Stderr);
@@ -220,11 +220,11 @@ public sealed class MergeIntegrationTests
         using var temp = new TemporaryDirectory();
         string source = temp.Combine("src");
         _ = Directory.CreateDirectory(source);
-        WriteJpeg(Path.Combine(source, "good.jpg"), 40, 30);
+        _ = WriteJpeg(Path.Combine(source, "good.jpg"), 40, 30);
         await File.WriteAllTextAsync(Path.Combine(source, "bad.jpg"), "not an image");
         string destination = temp.Combine("book.pdf");
 
-        CliResult result = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination);
+        var result = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("[PARTIAL]", result.Stderr);
@@ -239,22 +239,22 @@ public sealed class MergeIntegrationTests
         using var temp = new TemporaryDirectory();
         string source = temp.Combine("src");
         _ = Directory.CreateDirectory(source);
-        WriteJpeg(Path.Combine(source, "page.jpg"), 40, 30);
+        _ = WriteJpeg(Path.Combine(source, "page.jpg"), 40, 30);
         string destination = temp.Combine("book.pdf");
         await File.WriteAllTextAsync(destination, "old");
 
-        CliResult fail = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination);
+        var fail = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination);
         Assert.Equal(1, fail.ExitCode);
         Assert.Equal("old", await File.ReadAllTextAsync(destination));
 
-        CliResult rename = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination, "--on-conflict", "rename");
+        var rename = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination, "--on-conflict", "rename");
         Assert.Equal(0, rename.ExitCode);
         string renamed = temp.Combine("book (1).pdf");
         Assert.True(File.Exists(renamed));
         Assert.Equal("old", await File.ReadAllTextAsync(destination));
         Assert.Equal(1, ReadPage(renamed).Pages);
 
-        CliResult overwrite = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination, "--on-conflict", "overwrite");
+        var overwrite = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination, "--on-conflict", "overwrite");
         Assert.Equal(0, overwrite.ExitCode);
         Assert.Equal(1, ReadPage(destination).Pages);
         Assert.True(File.Exists(renamed));
@@ -268,13 +268,13 @@ public sealed class MergeIntegrationTests
         string outside = temp.Combine("outside");
         _ = Directory.CreateDirectory(source);
         _ = Directory.CreateDirectory(outside);
-        WriteJpeg(Path.Combine(source, "real.jpg"), 20, 20);
-        WriteJpeg(Path.Combine(outside, "external.jpg"), 20, 20);
-        File.CreateSymbolicLink(Path.Combine(source, "alias.jpg"), Path.Combine(outside, "external.jpg"));
+        _ = WriteJpeg(Path.Combine(source, "real.jpg"), 20, 20);
+        _ = WriteJpeg(Path.Combine(outside, "external.jpg"), 20, 20);
+        _ = File.CreateSymbolicLink(Path.Combine(source, "alias.jpg"), Path.Combine(outside, "external.jpg"));
         CreateDirectoryLink(Path.Combine(source, "linked"), outside);
         string destination = temp.Combine("book.pdf");
 
-        CliResult result = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination);
+        var result = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(1, ReadPage(destination).Pages);
@@ -292,7 +292,7 @@ public sealed class MergeIntegrationTests
         WritePng(png, 4097, 4096, _ => { });
         string destination = temp.Combine("book.pdf");
 
-        CliResult result = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination, "--memory-budget", "64");
+        var result = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", destination, "--memory-budget", "64");
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("[WARNING]", result.Stderr);
@@ -303,7 +303,7 @@ public sealed class MergeIntegrationTests
         Assert.False(File.Exists(destination));
 
         string rawDestination = temp.Combine("raw.pdf");
-        CliResult rawResult = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", rawDestination, "--raw", "--memory-budget", "64");
+        var rawResult = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", rawDestination, "--raw", "--memory-budget", "64");
         Assert.Equal(0, rawResult.ExitCode);
         Assert.Contains(png, rawResult.Stderr);
         Assert.Contains((4097L * 4096L * 4L).ToString(), rawResult.Stderr);
@@ -323,7 +323,7 @@ public sealed class MergeIntegrationTests
     {
         if (!OperatingSystem.IsWindows())
         {
-            Directory.CreateSymbolicLink(link, target);
+            _ = Directory.CreateSymbolicLink(link, target);
             return;
         }
 

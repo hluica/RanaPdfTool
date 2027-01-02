@@ -32,7 +32,7 @@ internal static class ImageContentWalker
         if (content.Length == 0)
             return result;
 
-        PdfResources resources = page.GetResources() ?? new PdfResources();
+        var resources = page.GetResources() ?? new PdfResources();
         var state = new WalkState(result, pageNumber, cancellationToken);
         state.Process(content, resources);
         return result;
@@ -81,7 +81,7 @@ internal static class ImageContentWalker
 
         public void Process(byte[] content, PdfResources resources)
         {
-                var tokenizer = new PdfTokenizer(
+            var tokenizer = new PdfTokenizer(
                     new RandomAccessFileOrArray(new RandomAccessSourceFactory().CreateSource(content)));
             try
             {
@@ -90,7 +90,7 @@ internal static class ImageContentWalker
                 while (true)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    PdfObject? pdfObject = parser.ReadObject();
+                    var pdfObject = parser.ReadObject();
                     if (pdfObject == null)
                         break;
 
@@ -104,7 +104,7 @@ internal static class ImageContentWalker
                     if (operation == "BI")
                     {
                         long afterBi = tokenizer.GetPosition();
-                        PdfStream inline = ParseInlineImage(parser, tokenizer, resources, afterBi);
+                        var inline = ParseInlineImage(parser, tokenizer, resources, afterBi);
                         AddImage(inline, resources, isInline: true, resourceName: string.Empty);
                     }
                     else if (operation == "Do" && operands.Count >= 1 && operands[^1] is PdfName name)
@@ -116,7 +116,11 @@ internal static class ImageContentWalker
             }
             finally
             {
-                try { tokenizer.Close(); } catch { /* closing an in-memory tokenizer cannot fail meaningfully */ }
+                try
+                {
+                    tokenizer.Close();
+                }
+                catch { /* closing an in-memory tokenizer cannot fail meaningfully */ }
             }
         }
 
@@ -134,20 +138,15 @@ internal static class ImageContentWalker
             var dictionary = new PdfDictionary();
             while (true)
             {
-                PdfObject? keyObject = parser.ReadObject();
-                if (keyObject == null)
-                    throw new PdfException("End of content stream reached inside an inline image dictionary.");
+                var keyObject = parser.ReadObject() ?? throw new PdfException("End of content stream reached inside an inline image dictionary.");
                 if (keyObject is PdfLiteral idLiteral && idLiteral.ToString() == "ID")
                     break;
                 if (keyObject is not PdfName key)
                     throw new PdfException("Inline image dictionary key is not a name.");
-                PdfObject? value = parser.ReadObject();
-                if (value == null)
-                    throw new PdfException("End of content stream reached inside an inline image dictionary.");
-
+                var value = parser.ReadObject() ?? throw new PdfException("End of content stream reached inside an inline image dictionary.");
                 string name = key.GetValue();
-                PdfName mappedKey = EntryAbbreviations.TryGetValue(name, out PdfName? abbreviation) ? abbreviation : key;
-                dictionary.Put(mappedKey, MapInlineValue(mappedKey, value));
+                var mappedKey = EntryAbbreviations.TryGetValue(name, out var abbreviation) ? abbreviation : key;
+                _ = dictionary.Put(mappedKey, MapInlineValue(mappedKey, value));
             }
 
             int width = dictionary.GetAsNumber(PdfName.Width)?.IntValue() ?? 0;
@@ -164,12 +163,12 @@ internal static class ImageContentWalker
             if (PdfTokenizer.IsWhitespace(tokenizer.Peek()))
                 _ = tokenizer.Read();
 
-            long rowBytes = ((long)width * components * bpc + 7) / 8;
+            long rowBytes = (((long)width * components * bpc) + 7) / 8;
             long length = rowBytes * height;
-            if (length < 0 || length > 256L * 1024 * 1024)
+            if (length is < 0 or > (256L * 1024 * 1024))
                 throw new PdfException("Inline image is too large or has an invalid length.");
 
-            var data = new byte[length];
+            byte[] data = new byte[length];
             for (int i = 0; i < data.Length; i++)
             {
                 int value = tokenizer.Read();
@@ -178,10 +177,10 @@ internal static class ImageContentWalker
                 data[i] = (byte)value;
             }
 
-            PdfObject? end = parser.ReadObject();
+            var end = parser.ReadObject();
             if (end is not PdfLiteral endLiteral || endLiteral.ToString() != "EI")
             {
-                PdfObject? second = parser.ReadObject();
+                var second = parser.ReadObject();
                 if (second is not PdfLiteral secondLiteral || secondLiteral.ToString() != "EI")
                     throw new PdfException("Inline image data is not followed by the EI operator.");
             }
@@ -194,7 +193,7 @@ internal static class ImageContentWalker
         private static PdfObject MapInlineValue(PdfName key, PdfObject value)
         {
             if (PdfName.ColorSpace.Equals(key) && value is PdfName colorSpace
-                && ColorSpaceAbbreviations.TryGetValue(colorSpace.GetValue(), out PdfName? mappedColorSpace))
+                && ColorSpaceAbbreviations.TryGetValue(colorSpace.GetValue(), out var mappedColorSpace))
             {
                 return mappedColorSpace;
             }
@@ -202,7 +201,7 @@ internal static class ImageContentWalker
             if (PdfName.Filter.Equals(key))
             {
                 if (value is PdfName filter
-                    && FilterAbbreviations.TryGetValue(filter.GetValue(), out PdfName? mappedFilter))
+                    && FilterAbbreviations.TryGetValue(filter.GetValue(), out var mappedFilter))
                 {
                     return mappedFilter;
                 }
@@ -212,9 +211,9 @@ internal static class ImageContentWalker
                     var mapped = new PdfArray();
                     for (int i = 0; i < filters.Size(); i++)
                     {
-                        PdfObject item = filters.Get(i);
+                        var item = filters.Get(i);
                         mapped.Add(item is PdfName filterName
-                            && FilterAbbreviations.TryGetValue(filterName.GetValue(), out PdfName? filterValue)
+                            && FilterAbbreviations.TryGetValue(filterName.GetValue(), out var filterValue)
                             ? filterValue
                             : item);
                     }
@@ -235,20 +234,30 @@ internal static class ImageContentWalker
 
             if (colorSpace is PdfName name)
             {
-                if (PdfName.DeviceGray.Equals(name)) { components = 1; return true; }
-                if (PdfName.DeviceRGB.Equals(name)) { components = 3; return true; }
-                if (PdfName.DeviceCMYK.Equals(name)) { components = 4; return true; }
+                if (PdfName.DeviceGray.Equals(name))
+                {
+                    components = 1;
+                    return true;
+                }
+                if (PdfName.DeviceRGB.Equals(name))
+                {
+                    components = 3;
+                    return true;
+                }
+                if (PdfName.DeviceCMYK.Equals(name))
+                {
+                    components = 4;
+                    return true;
+                }
 
-                PdfDictionary? named = resources.GetResource(PdfName.ColorSpace);
-                PdfObject? mapped = named?.Get(name);
-                if (mapped != null && !mapped.IsNull())
-                    return TryGetComponents(mapped, resources, depth + 1, out components);
-                return false;
+                var named = resources.GetResource(PdfName.ColorSpace);
+                var mapped = named?.Get(name);
+                return mapped != null && !mapped.IsNull() && TryGetComponents(mapped, resources, depth + 1, out components);
             }
 
             if (colorSpace is not PdfArray array || array.Size() == 0)
                 return false;
-            PdfName? family = array.GetAsName(0);
+            var family = array.GetAsName(0);
             if (PdfName.Indexed.Equals(family) || PdfName.CalGray.Equals(family) || PdfName.Separation.Equals(family))
             {
                 components = 1;
@@ -274,15 +283,15 @@ internal static class ImageContentWalker
 
         private void HandleDo(PdfName name, PdfResources resources)
         {
-            PdfDictionary? xobjects = resources.GetResource(PdfName.XObject);
+            var xobjects = resources.GetResource(PdfName.XObject);
             if (xobjects == null)
                 return;
 
-            PdfObject? resolved = xobjects.Get(name);
+            var resolved = xobjects.Get(name);
             if (resolved is not PdfStream stream)
                 return;
 
-            PdfName? subtype = stream.GetAsName(PdfName.Subtype);
+            var subtype = stream.GetAsName(PdfName.Subtype);
             if (PdfName.Image.Equals(subtype))
             {
                 AddImage(stream, resources, isInline: false, resourceName: name.ToString());
@@ -302,8 +311,8 @@ internal static class ImageContentWalker
                     if (formContent.Length == 0)
                         return;
 
-                    PdfResources formResources = resources;
-                    PdfDictionary? formResourceDictionary = stream.GetAsDictionary(PdfName.Resources);
+                    var formResources = resources;
+                    var formResourceDictionary = stream.GetAsDictionary(PdfName.Resources);
                     if (formResourceDictionary != null)
                         formResources = new PdfResources(formResourceDictionary);
 
@@ -311,14 +320,14 @@ internal static class ImageContentWalker
                 }
                 finally
                 {
-                    _formStack.Remove(key);
+                    _ = _formStack.Remove(key);
                 }
             }
         }
 
         private void AddImage(PdfStream stream, PdfResources resources, bool isInline, string resourceName)
         {
-            PdfName? subtype = stream.GetAsName(PdfName.Subtype);
+            var subtype = stream.GetAsName(PdfName.Subtype);
             if (subtype != null && !PdfName.Image.Equals(subtype))
                 return;
 
@@ -327,7 +336,7 @@ internal static class ImageContentWalker
 
             if (!isInline)
             {
-                PdfIndirectReference? reference = stream.GetIndirectReference();
+                var reference = stream.GetIndirectReference();
                 if (reference != null)
                 {
                     string key = reference.GetObjNumber() + "_" + reference.GetGenNumber();
@@ -345,7 +354,7 @@ internal static class ImageContentWalker
 
         private static string FormKey(PdfStream stream)
         {
-            PdfIndirectReference? reference = stream.GetIndirectReference();
+            var reference = stream.GetIndirectReference();
             return reference != null
                 ? "R:" + reference.GetObjNumber() + "_" + reference.GetGenNumber()
                 : "D:" + RuntimeHelpers.GetHashCode(stream).ToString(System.Globalization.CultureInfo.InvariantCulture);

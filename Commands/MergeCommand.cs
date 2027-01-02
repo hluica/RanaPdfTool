@@ -56,7 +56,7 @@ public sealed class MergeCommand(IPdfService pdfService, ICommandOutput output) 
 
             var comparer = StringComparer.OrdinalIgnoreCase.WithNaturalSort();
             _output.Info("Scanning source directory...");
-            DirectoryScanResult scan = await _output.RunStageAsync(
+            var scan = await _output.RunStageAsync(
                 "Scanning",
                 null,
                 _ => Task.Run(
@@ -87,7 +87,7 @@ public sealed class MergeCommand(IPdfService pdfService, ICommandOutput output) 
                 settings.Dpi,
                 settings.MemoryBudget ?? 1024);
 
-            MergeResult result = await _pdfService.MergeImagesToPdfAsync(
+            var result = await _pdfService.MergeImagesToPdfAsync(
                 scan.Root,
                 stagedPdf,
                 tempDirectory.Path,
@@ -111,8 +111,8 @@ public sealed class MergeCommand(IPdfService pdfService, ICommandOutput output) 
             }
 
             OutputValidator.ValidatePdf(stagedPdf);
-            ConflictMode mode = ParseConflictMode(settings.OnConflict);
-            IReadOnlyList<string> committed = transaction.Commit(
+            var mode = ParseConflictMode(settings.OnConflict);
+            var committed = transaction.Commit(
                 [new PendingOutput(stagedPdf, finalPdfPath)],
                 mode,
                 cancellationToken);
@@ -198,7 +198,7 @@ public sealed class MergeCommand(IPdfService pdfService, ICommandOutput output) 
 
     private void ReportFailures(IReadOnlyList<ProcessingFailure> failures)
     {
-        foreach (ProcessingFailure failure in failures)
+        foreach (var failure in failures)
             _output.Failure(failure.SourcePath, failure.Message, failure.PageNumber, failure.ImageNumber);
     }
 }

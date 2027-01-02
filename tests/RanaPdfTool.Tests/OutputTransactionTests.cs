@@ -11,11 +11,11 @@ public sealed class OutputTransactionTests
         using var temp = new TemporaryDirectory();
         string target = temp.Combine("book.pdf");
         File.WriteAllText(target, "old");
-        using OutputTransaction transaction = OutputTransaction.ForFileTarget(target);
+        using var transaction = OutputTransaction.ForFileTarget(target);
         string staged = transaction.GetStagedPath("new.pdf");
         File.WriteAllText(staged, "new");
 
-        Assert.Throws<OutputConflictException>(() => transaction.Commit([new PendingOutput(staged, target)], ConflictMode.Fail, CancellationToken.None));
+        _ = Assert.Throws<OutputConflictException>(() => transaction.Commit([new PendingOutput(staged, target)], ConflictMode.Fail, CancellationToken.None));
         Assert.Equal("old", File.ReadAllText(target));
     }
 
@@ -27,11 +27,11 @@ public sealed class OutputTransactionTests
         string second = temp.Combine("book (1).pdf");
         File.WriteAllText(target, "old");
         File.WriteAllText(second, "older");
-        using OutputTransaction transaction = OutputTransaction.ForFileTarget(target);
+        using var transaction = OutputTransaction.ForFileTarget(target);
         string staged = transaction.GetStagedPath("new.pdf");
         File.WriteAllText(staged, "new");
 
-        IReadOnlyList<string> committed = transaction.Commit([new PendingOutput(staged, target)], ConflictMode.Rename, CancellationToken.None);
+        var committed = transaction.Commit([new PendingOutput(staged, target)], ConflictMode.Rename, CancellationToken.None);
 
         Assert.Equal(temp.Combine("book (2).pdf"), committed[0]);
         Assert.Equal("old", File.ReadAllText(target));
@@ -45,11 +45,11 @@ public sealed class OutputTransactionTests
         using var temp = new TemporaryDirectory();
         string target = temp.Combine("book.pdf");
         File.WriteAllText(target, "old");
-        using OutputTransaction transaction = OutputTransaction.ForFileTarget(target);
+        using var transaction = OutputTransaction.ForFileTarget(target);
         string staged = transaction.GetStagedPath("new.pdf");
         File.WriteAllText(staged, "new");
 
-        IReadOnlyList<string> committed = transaction.Commit([new PendingOutput(staged, target)], ConflictMode.Overwrite, CancellationToken.None);
+        var committed = transaction.Commit([new PendingOutput(staged, target)], ConflictMode.Overwrite, CancellationToken.None);
 
         Assert.Equal(target, committed[0]);
         Assert.Equal("new", File.ReadAllText(target));
@@ -62,12 +62,12 @@ public sealed class OutputTransactionTests
         string real = temp.Combine("real.pdf");
         string link = temp.Combine("link.pdf");
         File.WriteAllText(real, "real-old");
-        File.CreateSymbolicLink(link, real);
-        using OutputTransaction transaction = OutputTransaction.ForFileTarget(link);
+        _ = File.CreateSymbolicLink(link, real);
+        using var transaction = OutputTransaction.ForFileTarget(link);
         string staged = transaction.GetStagedPath("new.pdf");
         File.WriteAllText(staged, "new");
 
-        IReadOnlyList<string> committed = transaction.Commit([new PendingOutput(staged, link)], ConflictMode.Overwrite, CancellationToken.None);
+        var committed = transaction.Commit([new PendingOutput(staged, link)], ConflictMode.Overwrite, CancellationToken.None);
 
         Assert.Equal(link, committed[0]);
         Assert.Equal("new", File.ReadAllText(link));
@@ -81,11 +81,11 @@ public sealed class OutputTransactionTests
         using var temp = new TemporaryDirectory();
         string target = temp.Combine("folder");
         _ = Directory.CreateDirectory(target);
-        using OutputTransaction transaction = OutputTransaction.ForDirectoryTarget(temp.Path);
+        using var transaction = OutputTransaction.ForDirectoryTarget(temp.Path);
         string staged = transaction.GetStagedPath("new.pdf");
         File.WriteAllText(staged, "new");
 
-        Assert.Throws<OutputConflictException>(() => transaction.Commit([new PendingOutput(staged, target)], ConflictMode.Overwrite, CancellationToken.None));
+        _ = Assert.Throws<OutputConflictException>(() => transaction.Commit([new PendingOutput(staged, target)], ConflictMode.Overwrite, CancellationToken.None));
         Assert.True(Directory.Exists(target));
     }
 
@@ -98,7 +98,7 @@ public sealed class OutputTransactionTests
         File.WriteAllText(targetA, "old-a");
         File.WriteAllText(targetB, "old-b");
         var fs = new FaultingFileSystem { FailPlacementNumber = 2 };
-        using OutputTransaction transaction = OutputTransaction.ForFileTarget(targetA, fs);
+        using var transaction = OutputTransaction.ForFileTarget(targetA, fs);
         string stagedA = transaction.GetStagedPath("a-new.pdf");
         string stagedB = transaction.GetStagedPath("b-new.pdf");
         File.WriteAllText(stagedA, "new-a");
@@ -120,7 +120,7 @@ public sealed class OutputTransactionTests
     {
         using var temp = new TemporaryDirectory();
         string target = temp.Combine("book.pdf");
-        using OutputTransaction transaction = OutputTransaction.ForFileTarget(target);
+        using var transaction = OutputTransaction.ForFileTarget(target);
         string staged = transaction.GetStagedPath("new.pdf");
         File.WriteAllText(staged, "new");
         using var cts = new CancellationTokenSource();
@@ -137,14 +137,14 @@ public sealed class OutputTransactionTests
         using var temp = new TemporaryDirectory();
         string targetA = temp.Combine("a.pdf");
         string targetB = temp.Combine("b.pdf");
-        using OutputTransaction transaction = OutputTransaction.ForFileTarget(targetA);
+        using var transaction = OutputTransaction.ForFileTarget(targetA);
         string stagedA = transaction.GetStagedPath("a-new.pdf");
         string stagedB = transaction.GetStagedPath("b-new.pdf");
         File.WriteAllText(stagedA, "new-a");
         File.WriteAllText(stagedB, "new-b");
         var callbacks = new List<int>();
 
-        IReadOnlyList<string> committed = transaction.Commit(
+        var committed = transaction.Commit(
             [new PendingOutput(stagedA, targetA), new PendingOutput(stagedB, targetB)],
             ConflictMode.Fail,
             CancellationToken.None,

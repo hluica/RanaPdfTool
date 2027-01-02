@@ -24,7 +24,7 @@ public abstract class CommonCommandSettings : CommandSettings
 
     protected static ValidationResult FirstError(params ValidationResult[] results)
     {
-        foreach (ValidationResult result in results)
+        foreach (var result in results)
         {
             if (result is not { Successful: true })
                 return result;

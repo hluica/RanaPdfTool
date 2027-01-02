@@ -1,17 +1,14 @@
 using iText.Kernel.Pdf;
-using PageSize = iText.Kernel.Geom.PageSize;
-
 using RanaPdfTool.Commands;
 using RanaPdfTool.Models;
 using RanaPdfTool.Output;
 using RanaPdfTool.Services;
 using RanaPdfTool.Settings;
-
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.PixelFormats;
-
 using Spectre.Console;
+using PageSize = iText.Kernel.Geom.PageSize;
 
 namespace RanaPdfTool.Tests;
 
@@ -33,8 +30,8 @@ public sealed class ProgressUiTests
     {
         using var writer = new StringWriter();
 
-        IAnsiConsole defaultConsole = ConsoleOutputFactory.Create(writer, useColor: true, interactive: false);
-        IAnsiConsole interactiveConsole = ConsoleOutputFactory.Create(writer, useColor: true, interactive: true);
+        var defaultConsole = ConsoleOutputFactory.Create(writer, useColor: true, interactive: false);
+        var interactiveConsole = ConsoleOutputFactory.Create(writer, useColor: true, interactive: true);
 
         Assert.False(defaultConsole.Profile.Capabilities.Interactive);
         Assert.True(interactiveConsole.Profile.Capabilities.Interactive);
@@ -118,7 +115,7 @@ public sealed class ProgressUiTests
         using var writer = new StringWriter();
         var ui = new SpectreProgressUi(ConsoleOutputFactory.CreateProgress(writer, useColor: true, terminalWidth: 80));
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() => ui.RunAsync<int>("Processing", 2, async handle =>
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(() => ui.RunAsync<int>("Processing", 2, async handle =>
         {
             handle.Advance();
             await Task.Delay(160);
@@ -222,14 +219,14 @@ public sealed class ProgressUiTests
         string staging = temp.Combine("staging");
         var output = new FakeCommandOutput();
 
-        ExtractResult result = await new PdfImageExtractor(output).ExtractAsync(
+        var result = await new PdfImageExtractor(output).ExtractAsync(
             pdf,
             staging,
             new ExtractServiceOptions(90, Raw: true, Password: null),
             CancellationToken.None);
 
         Assert.Equal(2, result.PageCount);
-        RecordedProgressStage stage = Assert.Single(output.Stages);
+        var stage = Assert.Single(output.Stages);
         Assert.Equal("Extracting images", stage.Description);
         Assert.Equal(2, stage.Total);
         Assert.Equal(2, stage.Advances);
@@ -291,8 +288,8 @@ public sealed class ProgressUiTests
         using var document = new PdfDocument(writer);
         for (int i = 0; i < pageCount; i++)
         {
-            PdfPage page = document.AddNewPage(new PageSize(612, 792));
-            page.SetRotation(0);
+            var page = document.AddNewPage(new PageSize(612, 792));
+            _ = page.SetRotation(0);
         }
     }
 

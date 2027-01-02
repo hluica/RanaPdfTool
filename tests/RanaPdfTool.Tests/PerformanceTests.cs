@@ -23,7 +23,7 @@ public sealed class PerformanceTests
         for (int i = 0; i < 80; i++)
         {
             using var image = new Image<Rgba32>(1400, 1400);
-            var rowBytes = new byte[1400 * 4];
+            byte[] rowBytes = new byte[1400 * 4];
             image.ProcessPixelRows(accessor =>
             {
                 for (int y = 0; y < accessor.Height; y++)
@@ -53,8 +53,8 @@ public sealed class PerformanceTests
         start.Environment["NO_COLOR"] = "1";
         start.Environment["DOTNET_NOLOGO"] = "1";
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Unable to start /usr/bin/time.");
-        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
         await process.WaitForExitAsync(timeout.Token);
         string err = await stderr;
@@ -62,7 +62,7 @@ public sealed class PerformanceTests
 
         Assert.True(process.ExitCode == 0, $"Merge failed ({process.ExitCode}). stdout={outText} stderr={err}");
         Assert.True(File.Exists(outputPdf), "The merge did not create its output PDF.");
-        Match match = Regex.Match(err, @"Maximum resident set size \(kbytes\):\s*(\d+)");
+        var match = Regex.Match(err, @"Maximum resident set size \(kbytes\):\s*(\d+)");
         Assert.True(match.Success, $"Could not read peak RSS from /usr/bin/time -v output: {err}");
         long peakKib = long.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
         Assert.InRange(peakKib, 1, 1_048_576);

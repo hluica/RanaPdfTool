@@ -20,9 +20,9 @@ public sealed class ScriptTests
 
         string target = temp.Combine("out with spaces") + System.IO.Path.DirectorySeparatorChar;
         string? fakeLog = CreateFakeToolIfNeeded(temp);
-        Dictionary<string, string?> env = ToolEnvironment(temp, fakeLog);
+        var env = ToolEnvironment(temp, fakeLog);
 
-        CliResult success = await RunPowerShellAsync(temp.Path, env,
+        var success = await RunPowerShellAsync(temp.Path, env,
             "-NoProfile", "-File", ScriptPath(), "-Source", source, "-Target", target);
         Assert.Equal(0, success.ExitCode);
         Assert.True(Directory.Exists(target));
@@ -50,7 +50,7 @@ public sealed class ScriptTests
             await File.WriteAllTextAsync(System.IO.Path.Combine(bad, "bad.jpg"), "not an image");
         }
 
-        CliResult partial = await RunPowerShellAsync(temp.Path, env,
+        var partial = await RunPowerShellAsync(temp.Path, env,
             "-NoProfile", "-File", ScriptPath(), "-Source", source, "-Target", target);
         Assert.Equal(1, partial.ExitCode);
         Assert.Contains("failed to process", partial.Stdout + partial.Stderr);
@@ -73,19 +73,19 @@ public sealed class ScriptTests
         _ = Directory.CreateDirectory(emptyPath);
         Dictionary<string, string?> env = new() { ["PATH"] = emptyPath };
 
-        CliResult sourceIsFile = await RunPowerShellAsync(temp.Path, env,
+        var sourceIsFile = await RunPowerShellAsync(temp.Path, env,
             "-NoProfile", "-File", ScriptPath(), "-Source", sourceFile, "-Target", temp.Combine("out1"));
         Assert.Equal(2, sourceIsFile.ExitCode);
 
-        CliResult targetIsFile = await RunPowerShellAsync(temp.Path, env,
+        var targetIsFile = await RunPowerShellAsync(temp.Path, env,
             "-NoProfile", "-File", ScriptPath(), "-Source", source, "-Target", targetFile);
         Assert.Equal(2, targetIsFile.ExitCode);
 
-        CliResult missingTargetValue = await RunPowerShellAsync(temp.Path, env,
+        var missingTargetValue = await RunPowerShellAsync(temp.Path, env,
             "-NoProfile", "-File", ScriptPath(), "-Source", source);
         Assert.Equal(2, missingTargetValue.ExitCode);
 
-        CliResult missingTool = await RunPowerShellAsync(temp.Path, env,
+        var missingTool = await RunPowerShellAsync(temp.Path, env,
             "-NoProfile", "-File", ScriptPath(), "-Source", source, "-Target", temp.Combine("out2"));
         Assert.Equal(1, missingTool.ExitCode);
     }
@@ -102,7 +102,7 @@ public sealed class ScriptTests
         WriteJpeg(System.IO.Path.Combine(good, "image.jpg"));
         WriteJpeg(System.IO.Path.Combine(bad, "image.jpg"));
         string? fakeLog = CreateFakeToolIfNeeded(temp);
-        Dictionary<string, string?> env = ToolEnvironment(temp, fakeLog);
+        var env = ToolEnvironment(temp, fakeLog);
         if (fakeLog != null)
         {
             env["RANAPDF_FAKE_FAIL_PATH"] = bad;
@@ -116,7 +116,7 @@ public sealed class ScriptTests
         string command = $"$ErrorActionPreference = 'Stop'; . '{Escape(ScriptPath())}'; "
             + $"$r = Merge-Pdf -Source '{Escape(source)}' -Target '{Escape(target)}'; "
             + "Write-Output ('RESULT:' + $r.Status + ':' + $r.FailedCount + ':' + $r.Total); Write-Output 'HOST_OK'";
-        CliResult result = await RunPowerShellAsync(temp.Path, env, "-NoProfile", "-Command", command);
+        var result = await RunPowerShellAsync(temp.Path, env, "-NoProfile", "-Command", command);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("RESULT:Failed:1:2", result.Stdout);
@@ -168,13 +168,13 @@ public sealed class ScriptTests
         foreach ((string key, string? value) in environment)
         {
             if (value is null)
-                start.Environment.Remove(key);
+                _ = start.Environment.Remove(key);
             else
                 start.Environment[key] = value;
         }
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Unable to start pwsh.");
-        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         try
         {

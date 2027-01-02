@@ -35,17 +35,17 @@ public static class Program
         bool errorIsTerminal = !Console.IsErrorRedirected;
         bool outputUsesColor = ConsoleOutputCapabilities.DetectForStdout();
         bool errorUsesColor = ConsoleOutputCapabilities.DetectForStderr();
-        IAnsiConsole stdout = ConsoleOutputFactory.Create(
+        var stdout = ConsoleOutputFactory.Create(
             Console.Out,
             outputUsesColor,
             outputIsTerminal,
             outputIsTerminal ? null : 8192);
-        IAnsiConsole stderr = ConsoleOutputFactory.Create(
+        var stderr = ConsoleOutputFactory.Create(
             Console.Error,
             errorUsesColor,
             errorIsTerminal,
             errorIsTerminal ? null : 8192);
-        IProgressUi progressUi = ProgressUiFactory.CreateForStdout(
+        var progressUi = ProgressUiFactory.CreateForStdout(
             Console.Out,
             outputIsTerminal,
             outputUsesColor,
@@ -172,6 +172,6 @@ public static class Program
     {
         string? version = Assembly.GetExecutingAssembly()
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        return !string.IsNullOrWhiteSpace(version) ? version : "5.1.0";
+        return !string.IsNullOrWhiteSpace(version) ? version : "5.1.1";
     }
 }

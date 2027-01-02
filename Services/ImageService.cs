@@ -21,7 +21,7 @@ public class ImageService : IImageService
         ArgumentNullException.ThrowIfNull(outputStream);
         ValidateQuality(quality);
 
-        using Image<Rgba32> image = Image.Load<Rgba32>(imagePath);
+        using var image = Image.Load<Rgba32>(imagePath);
         image.Mutate(context => context.AutoOrient());
         AlphaCompositor.CompositeOnWhite(image);
         ClearOrientation(image);
@@ -34,7 +34,7 @@ public class ImageService : IImageService
         ArgumentNullException.ThrowIfNull(outputStream);
         ValidateQuality(quality);
 
-        using Image<Rgba32> image = Image.Load<Rgba32>(imageBytes);
+        using var image = Image.Load<Rgba32>(imageBytes);
         AlphaCompositor.CompositeOnWhite(image);
         ClearOrientation(image);
         SaveJpeg(image, outputStream, quality);
@@ -43,11 +43,12 @@ public class ImageService : IImageService
     public string? DetectFormatExtension(byte[] imageBytes)
     {
         ArgumentNullException.ThrowIfNull(imageBytes);
-        if (imageBytes.Length == 0) return null;
+        if (imageBytes.Length == 0)
+            return null;
 
         try
         {
-            IImageFormat format = Image.DetectFormat(imageBytes);
+            var format = Image.DetectFormat(imageBytes);
             return ImageHeaderReader.GetExtension(format);
         }
         catch (Exception exception) when (exception is UnknownImageFormatException or InvalidImageContentException or ArgumentException)
@@ -56,17 +57,12 @@ public class ImageService : IImageService
         }
     }
 
-    private static void SaveJpeg(Image<Rgba32> image, Stream outputStream, int quality)
-    {
-        image.Save(outputStream, new JpegEncoder { Quality = quality });
-    }
+    private static void SaveJpeg(Image<Rgba32> image, Stream outputStream, int quality) => image.Save(outputStream, new JpegEncoder { Quality = quality });
 
-    private static void ClearOrientation(Image<Rgba32> image)
-    {
+    private static void ClearOrientation(Image<Rgba32> image) =>
         // The pixels written here are already in display orientation (or intentionally untouched for
         // extract); strip EXIF orientation so viewers do not rotate the output a second time.
         image.Metadata.ExifProfile?.RemoveValue(ExifTag.Orientation);
-    }
 
     private static void ValidateQuality(int quality)
     {

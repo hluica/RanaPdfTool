@@ -3,6 +3,7 @@ using iText.Kernel.Pdf;
 using RanaPdfTool.Errors;
 using RanaPdfTool.Models;
 using RanaPdfTool.Services;
+using RanaPdfTool.Tests.TestFixtures;
 
 namespace RanaPdfTool.Tests;
 
@@ -28,7 +29,7 @@ public sealed class ResizePdfServiceTests
 
     private static double[] TransformPoints(double[] points, double left, double bottom, double scale)
     {
-        var result = new double[points.Length];
+        double[] result = new double[points.Length];
         for (int i = 0; i + 1 < points.Length; i += 2)
         {
             result[i] = (points[i] - left) * scale;
@@ -40,13 +41,13 @@ public sealed class ResizePdfServiceTests
 
     private static double[] ReadNumbers(PdfDictionary dictionary, PdfName key)
     {
-        PdfArray array = Assert.IsType<PdfArray>(dictionary.Get(key));
+        var array = Assert.IsType<PdfArray>(dictionary.Get(key));
         return array.ToDoubleArray();
     }
 
     private static PdfDictionary ReadAnnotation(PdfPage page, int index)
     {
-        PdfArray annotations = Assert.IsType<PdfArray>(page.GetPdfObject().Get(PdfName.Annots));
+        var annotations = Assert.IsType<PdfArray>(page.GetPdfObject().Get(PdfName.Annots));
         return Assert.IsType<PdfDictionary>(annotations.GetAsDictionary(index));
     }
 
@@ -60,15 +61,15 @@ public sealed class ResizePdfServiceTests
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("input.pdf");
         double[] media = [-50, -30, 562, 762];
-        ResizePdfFixtures.CreatePdf(input, document =>
+        _ = ResizePdfFixtures.CreatePdf(input, document =>
         {
-            PdfPage page = ResizePdfFixtures.AddPage(document, media, rotate: rotation);
+            var page = ResizePdfFixtures.AddPage(document, media, rotate: rotation);
             ResizePdfFixtures.DrawLine(page);
         });
         byte[] originalBytes = File.ReadAllBytes(input);
         string output = temp.Combine("out.pdf");
 
-        ResizeResult result = await ResizeAsync(input, output);
+        var result = await ResizeAsync(input, output);
 
         Assert.Equal(1, result.InputPageCount);
         Assert.Equal(1, result.ValidPageCount);
@@ -83,7 +84,7 @@ public sealed class ResizePdfServiceTests
         using var reader = new PdfReader(output);
         using var document = new PdfDocument(reader);
         Assert.Equal(1, document.GetNumberOfPages());
-        PdfDictionary pageDictionary = document.GetPage(1).GetPdfObject();
+        var pageDictionary = document.GetPage(1).GetPdfObject();
         Assert.Equal(rotation, pageDictionary.GetAsNumber(PdfName.Rotate)!.IntValue());
         Assert.False(pageDictionary.ContainsKey(PdfName.UserUnit));
         ResizePdfFixtures.AssertClose(expectedMedia, ReadNumbers(pageDictionary, PdfName.MediaBox));
@@ -93,9 +94,9 @@ public sealed class ResizePdfServiceTests
         double displayWidth = rotation is 0 or 180 ? outputWidth : outputHeight;
         double displayHeight = rotation is 0 or 180 ? outputHeight : outputWidth;
         Assert.InRange(displayWidth, 595.276 - 0.01, 595.276 + 0.01);
-        Assert.InRange(displayHeight, scale * (rotation is 0 or 180 ? 792.0 : 612.0) - 0.01, scale * (rotation is 0 or 180 ? 792.0 : 612.0) + 0.01);
+        Assert.InRange(displayHeight, (scale * (rotation is 0 or 180 ? 792.0 : 612.0)) - 0.01, (scale * (rotation is 0 or 180 ? 792.0 : 612.0)) + 0.01);
 
-        PdfPage page = document.GetPage(1);
+        var page = document.GetPage(1);
         Assert.Equal(3, page.GetContentStreamCount());
         string first = System.Text.Encoding.ASCII.GetString(page.GetStreamBytes(0));
         string middle = System.Text.Encoding.ASCII.GetString(page.GetStreamBytes(1));
@@ -116,16 +117,16 @@ public sealed class ResizePdfServiceTests
         double[] trim = [10, 10, 390, 590];
         double[] bleed = [5, 5, 395, 595];
         double[] art = [20, 20, 380, 580];
-        ResizePdfFixtures.CreatePdf(input, document =>
+        _ = ResizePdfFixtures.CreatePdf(input, document =>
         {
-            PdfPage first = ResizePdfFixtures.AddPage(document, media, crop, trim, bleed, art);
+            var first = ResizePdfFixtures.AddPage(document, media, crop, trim, bleed, art);
             ResizePdfFixtures.DrawLine(first);
-            PdfPage second = ResizePdfFixtures.AddPage(document, [0, 0, 200, 400]);
+            var second = ResizePdfFixtures.AddPage(document, [0, 0, 200, 400]);
             ResizePdfFixtures.DrawLine(second);
         });
         string output = temp.Combine("out.pdf");
 
-        ResizeResult result = await ResizeAsync(input, output);
+        var result = await ResizeAsync(input, output);
 
         Assert.Equal(2, result.InputPageCount);
         Assert.Equal(2, result.ValidPageCount);
@@ -136,7 +137,7 @@ public sealed class ResizePdfServiceTests
         using var reader = new PdfReader(output);
         using var document = new PdfDocument(reader);
         Assert.Equal(2, document.GetNumberOfPages());
-        PdfDictionary firstDictionary = document.GetPage(1).GetPdfObject();
+        var firstDictionary = document.GetPage(1).GetPdfObject();
         ResizePdfFixtures.AssertClose(TransformRect(media, 0, 0, scale), ReadNumbers(firstDictionary, PdfName.MediaBox));
         ResizePdfFixtures.AssertClose(TransformRect(crop, 0, 0, scale), ReadNumbers(firstDictionary, PdfName.CropBox));
         ResizePdfFixtures.AssertClose(TransformRect(trim, 0, 0, scale), ReadNumbers(firstDictionary, PdfName.TrimBox));
@@ -148,7 +149,7 @@ public sealed class ResizePdfServiceTests
         Assert.True(outputCrop[2] - outputCrop[0] < outputMedia[2] - outputMedia[0]);
         Assert.True(outputCrop[3] - outputCrop[1] < outputMedia[3] - outputMedia[1]);
 
-        PdfDictionary secondDictionary = document.GetPage(2).GetPdfObject();
+        var secondDictionary = document.GetPage(2).GetPdfObject();
         Assert.False(secondDictionary.ContainsKey(PdfName.CropBox));
         Assert.False(secondDictionary.ContainsKey(PdfName.TrimBox));
         Assert.False(secondDictionary.ContainsKey(PdfName.BleedBox));
@@ -178,11 +179,11 @@ public sealed class ResizePdfServiceTests
         double[] redactCloud = [13, 14, 15, 16, 17, 18];
         double[] widgetRect = [40, 50, 140, 70];
 
-        ResizePdfFixtures.CreatePdf(input, document =>
+        _ = ResizePdfFixtures.CreatePdf(input, document =>
         {
-            PdfPage page = ResizePdfFixtures.AddPage(document, media, crop);
+            var page = ResizePdfFixtures.AddPage(document, media, crop);
             ResizePdfFixtures.DrawLine(page);
-            PdfIndirectReference pageRef = page.GetPdfObject().GetIndirectReference();
+            var pageRef = page.GetPdfObject().GetIndirectReference();
 
             ResizePdfFixtures.AddAnnotation(page, ResizePdfFixtures.Dict(
                 ("Type", ResizePdfFixtures.N("Annot")),
@@ -235,83 +236,83 @@ public sealed class ResizePdfServiceTests
                 ("P", pageRef));
             _ = widget.MakeIndirect(document);
             ResizePdfFixtures.AddAnnotation(page, widget);
-            document.GetCatalog().GetPdfObject().Put(ResizePdfFixtures.N("AcroForm"), ResizePdfFixtures.Dict(
+            _ = document.GetCatalog().GetPdfObject().Put(ResizePdfFixtures.N("AcroForm"), ResizePdfFixtures.Dict(
                 ("Fields", ResizePdfFixtures.Objects(widget))));
         });
 
         string output = temp.Combine("out.pdf");
-        ResizeResult result = await ResizeAsync(input, output);
+        var result = await ResizeAsync(input, output);
         Assert.Equal(1, result.OutputPageCount);
 
         double scale = 595.276 / 512.0;
-        const double left = 50;
-        const double bottom = 60;
+        const double LEFT = 50;
+        const double BOTTOM = 60;
         using var reader = new PdfReader(output);
         using var document = new PdfDocument(reader);
-        PdfPage outputPage = document.GetPage(1);
-        PdfArray annotations = Assert.IsType<PdfArray>(outputPage.GetPdfObject().Get(PdfName.Annots));
+        var outputPage = document.GetPage(1);
+        var annotations = Assert.IsType<PdfArray>(outputPage.GetPdfObject().Get(PdfName.Annots));
         Assert.Equal(11, annotations.Size());
 
-        PdfDictionary link = ReadAnnotation(outputPage, 0);
-        ResizePdfFixtures.AssertClose(TransformRect(linkRect, left, bottom, scale), ReadNumbers(link, PdfName.Rect));
-        ResizePdfFixtures.AssertClose(TransformPoints(linkQuad, left, bottom, scale), ReadNumbers(link, PdfName.QuadPoints));
+        var link = ReadAnnotation(outputPage, 0);
+        ResizePdfFixtures.AssertClose(TransformRect(linkRect, LEFT, BOTTOM, scale), ReadNumbers(link, PdfName.Rect));
+        ResizePdfFixtures.AssertClose(TransformPoints(linkQuad, LEFT, BOTTOM, scale), ReadNumbers(link, PdfName.QuadPoints));
         Assert.Equal(4, link.GetAsNumber(PdfName.F)!.IntValue());
-        PdfDictionary gotoAction = Assert.IsType<PdfDictionary>(link.Get(PdfName.A));
+        var gotoAction = Assert.IsType<PdfDictionary>(link.Get(PdfName.A));
         Assert.Equal(ResizePdfFixtures.N("GoTo"), gotoAction.GetAsName(PdfName.S));
-        PdfArray destination = Assert.IsType<PdfArray>(gotoAction.Get(PdfName.D));
+        var destination = Assert.IsType<PdfArray>(gotoAction.Get(PdfName.D));
         Assert.Equal(ResizePdfFixtures.N("XYZ"), destination.GetAsName(1));
-        Assert.Equal((100 - left) * scale, destination.GetAsNumber(2)!.DoubleValue(), 0.01);
-        Assert.Equal((500 - bottom) * scale, destination.GetAsNumber(3)!.DoubleValue(), 0.01);
+        Assert.Equal((100 - LEFT) * scale, destination.GetAsNumber(2)!.DoubleValue(), 0.01);
+        Assert.Equal((500 - BOTTOM) * scale, destination.GetAsNumber(3)!.DoubleValue(), 0.01);
         Assert.Equal(0, destination.GetAsNumber(4)!.DoubleValue(), 0.01);
         Assert.Equal(outputPage.GetPdfObject().GetIndirectReference()!.GetObjNumber(), ((PdfIndirectReference)destination.Get(0, false)).GetObjNumber());
 
-        PdfDictionary uriLink = ReadAnnotation(outputPage, 1);
-        ResizePdfFixtures.AssertClose(TransformRect([10, 20, 30, 40], left, bottom, scale), ReadNumbers(uriLink, PdfName.Rect));
-        PdfDictionary uriAction = Assert.IsType<PdfDictionary>(uriLink.Get(PdfName.A));
+        var uriLink = ReadAnnotation(outputPage, 1);
+        ResizePdfFixtures.AssertClose(TransformRect([10, 20, 30, 40], LEFT, BOTTOM, scale), ReadNumbers(uriLink, PdfName.Rect));
+        var uriAction = Assert.IsType<PdfDictionary>(uriLink.Get(PdfName.A));
         Assert.Equal(ResizePdfFixtures.N("URI"), uriAction.GetAsName(PdfName.S));
         Assert.NotNull(uriAction.GetAsString(PdfName.URI));
 
-        PdfDictionary text = ReadAnnotation(outputPage, 2);
+        var text = ReadAnnotation(outputPage, 2);
         Assert.Equal(ResizePdfFixtures.N("Text"), text.GetAsName(PdfName.Subtype));
-        ResizePdfFixtures.AssertClose(TransformRect([70, 80, 90, 100], left, bottom, scale), ReadNumbers(text, PdfName.Rect));
+        ResizePdfFixtures.AssertClose(TransformRect([70, 80, 90, 100], LEFT, BOTTOM, scale), ReadNumbers(text, PdfName.Rect));
         Assert.Equal(4, text.GetAsNumber(PdfName.F)!.IntValue());
 
-        PdfDictionary freeText = ReadAnnotation(outputPage, 3);
-        ResizePdfFixtures.AssertClose(TransformRect(freeTextRect, left, bottom, scale), ReadNumbers(freeText, PdfName.Rect));
-        ResizePdfFixtures.AssertClose(TransformPoints(freeTextQuad, left, bottom, scale), ReadNumbers(freeText, PdfName.QuadPoints));
+        var freeText = ReadAnnotation(outputPage, 3);
+        ResizePdfFixtures.AssertClose(TransformRect(freeTextRect, LEFT, BOTTOM, scale), ReadNumbers(freeText, PdfName.Rect));
+        ResizePdfFixtures.AssertClose(TransformPoints(freeTextQuad, LEFT, BOTTOM, scale), ReadNumbers(freeText, PdfName.QuadPoints));
 
-        PdfDictionary ink = ReadAnnotation(outputPage, 4);
-        ResizePdfFixtures.AssertClose(TransformRect(inkRect, left, bottom, scale), ReadNumbers(ink, PdfName.Rect));
-        PdfArray inkList = Assert.IsType<PdfArray>(ink.Get(PdfName.InkList));
-        ResizePdfFixtures.AssertClose(TransformPoints(ink1, left, bottom, scale), inkList.GetAsArray(0)!.ToDoubleArray());
-        ResizePdfFixtures.AssertClose(TransformPoints(ink2, left, bottom, scale), inkList.GetAsArray(1)!.ToDoubleArray());
+        var ink = ReadAnnotation(outputPage, 4);
+        ResizePdfFixtures.AssertClose(TransformRect(inkRect, LEFT, BOTTOM, scale), ReadNumbers(ink, PdfName.Rect));
+        var inkList = Assert.IsType<PdfArray>(ink.Get(PdfName.InkList));
+        ResizePdfFixtures.AssertClose(TransformPoints(ink1, LEFT, BOTTOM, scale), inkList.GetAsArray(0)!.ToDoubleArray());
+        ResizePdfFixtures.AssertClose(TransformPoints(ink2, LEFT, BOTTOM, scale), inkList.GetAsArray(1)!.ToDoubleArray());
 
-        PdfDictionary line = ReadAnnotation(outputPage, 5);
-        ResizePdfFixtures.AssertClose(TransformPoints(lineL, left, bottom, scale), ReadNumbers(line, PdfName.L));
-        PdfDictionary polygon = ReadAnnotation(outputPage, 6);
-        ResizePdfFixtures.AssertClose(TransformPoints(polygonVertices, left, bottom, scale), ReadNumbers(polygon, PdfName.Vertices));
-        PdfDictionary polyLine = ReadAnnotation(outputPage, 7);
-        ResizePdfFixtures.AssertClose(TransformPoints(polyLineVertices, left, bottom, scale), ReadNumbers(polyLine, PdfName.Vertices));
+        var line = ReadAnnotation(outputPage, 5);
+        ResizePdfFixtures.AssertClose(TransformPoints(lineL, LEFT, BOTTOM, scale), ReadNumbers(line, PdfName.L));
+        var polygon = ReadAnnotation(outputPage, 6);
+        ResizePdfFixtures.AssertClose(TransformPoints(polygonVertices, LEFT, BOTTOM, scale), ReadNumbers(polygon, PdfName.Vertices));
+        var polyLine = ReadAnnotation(outputPage, 7);
+        ResizePdfFixtures.AssertClose(TransformPoints(polyLineVertices, LEFT, BOTTOM, scale), ReadNumbers(polyLine, PdfName.Vertices));
 
-        PdfDictionary redact = ReadAnnotation(outputPage, 8);
-        ResizePdfFixtures.AssertClose(TransformPoints(redactQuad, left, bottom, scale), ReadNumbers(redact, PdfName.QuadPoints));
-        ResizePdfFixtures.AssertClose(TransformPoints(redactCloud, left, bottom, scale), ReadNumbers(redact, PdfName.CL));
+        var redact = ReadAnnotation(outputPage, 8);
+        ResizePdfFixtures.AssertClose(TransformPoints(redactQuad, LEFT, BOTTOM, scale), ReadNumbers(redact, PdfName.QuadPoints));
+        ResizePdfFixtures.AssertClose(TransformPoints(redactCloud, LEFT, BOTTOM, scale), ReadNumbers(redact, PdfName.CL));
 
-        PdfDictionary popup = ReadAnnotation(outputPage, 9);
-        ResizePdfFixtures.AssertClose(TransformRect([200, 300, 400, 450], left, bottom, scale), ReadNumbers(popup, PdfName.Rect));
+        var popup = ReadAnnotation(outputPage, 9);
+        ResizePdfFixtures.AssertClose(TransformRect([200, 300, 400, 450], LEFT, BOTTOM, scale), ReadNumbers(popup, PdfName.Rect));
 
-        PdfDictionary widget = ReadAnnotation(outputPage, 10);
-        ResizePdfFixtures.AssertClose(TransformRect(widgetRect, left, bottom, scale), ReadNumbers(widget, PdfName.Rect));
+        var widget = ReadAnnotation(outputPage, 10);
+        ResizePdfFixtures.AssertClose(TransformRect(widgetRect, LEFT, BOTTOM, scale), ReadNumbers(widget, PdfName.Rect));
         Assert.Equal(ResizePdfFixtures.N("Widget"), widget.GetAsName(PdfName.Subtype));
         Assert.Equal(ResizePdfFixtures.N("Tx"), widget.GetAsName(PdfName.FT));
         Assert.NotNull(widget.GetAsString(PdfName.T));
         Assert.Equal(4, widget.GetAsNumber(PdfName.F)!.IntValue());
 
-        PdfDictionary acroForm = Assert.IsType<PdfDictionary>(document.GetCatalog().GetPdfObject().Get(PdfName.AcroForm));
-        PdfArray fields = Assert.IsType<PdfArray>(acroForm.Get(PdfName.Fields));
+        var acroForm = Assert.IsType<PdfDictionary>(document.GetCatalog().GetPdfObject().Get(PdfName.AcroForm));
+        var fields = Assert.IsType<PdfArray>(acroForm.Get(PdfName.Fields));
         Assert.Equal(1, fields.Size());
         Assert.Equal(ResizePdfFixtures.N("Widget"), fields.GetAsDictionary(0)!.GetAsName(PdfName.Subtype));
-        ResizePdfFixtures.AssertClose(TransformRect(widgetRect, left, bottom, scale), ReadNumbers(fields.GetAsDictionary(0)!, PdfName.Rect));
+        ResizePdfFixtures.AssertClose(TransformRect(widgetRect, LEFT, BOTTOM, scale), ReadNumbers(fields.GetAsDictionary(0)!, PdfName.Rect));
     }
 
     [Fact]
@@ -319,15 +320,15 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("input.pdf");
-        ResizePdfFixtures.CreatePdf(input, document =>
+        _ = ResizePdfFixtures.CreatePdf(input, document =>
         {
-            PdfPage first = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792], [50, 60, 562, 732]);
+            var first = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792], [50, 60, 562, 732]);
             ResizePdfFixtures.DrawLine(first);
-            PdfPage second = ResizePdfFixtures.AddPage(document, [-100, -100, 512, 692]);
+            var second = ResizePdfFixtures.AddPage(document, [-100, -100, 512, 692]);
             ResizePdfFixtures.DrawLine(second);
-            PdfIndirectReference firstRef = first.GetPdfObject().GetIndirectReference()!;
-            PdfIndirectReference secondRef = second.GetPdfObject().GetIndirectReference()!;
-            PdfDictionary catalog = document.GetCatalog().GetPdfObject();
+            var firstRef = first.GetPdfObject().GetIndirectReference()!;
+            var secondRef = second.GetPdfObject().GetIndirectReference()!;
+            var catalog = document.GetCatalog().GetPdfObject();
 
             var outlineRoot = ResizePdfFixtures.Dict(("Type", ResizePdfFixtures.N("Outlines")));
             _ = outlineRoot.MakeIndirect(document);
@@ -341,7 +342,7 @@ public sealed class ResizePdfServiceTests
                 ("Dest", ResizePdfFixtures.Objects(firstRef, ResizePdfFixtures.N("XYZ"), new PdfNumber(100), new PdfNumber(700), new PdfNumber(0))),
                 ("First", child));
             _ = item1.MakeIndirect(document);
-            child.Put(ResizePdfFixtures.N("Parent"), item1);
+            _ = child.Put(ResizePdfFixtures.N("Parent"), item1);
             var item2 = ResizePdfFixtures.Dict(
                 ("Title", new PdfString("Item 2")),
                 ("Parent", outlineRoot),
@@ -356,18 +357,18 @@ public sealed class ResizePdfServiceTests
                     ("S", ResizePdfFixtures.N("GoTo")),
                     ("D", new PdfString("k1")))));
             _ = item3.MakeIndirect(document);
-            item1.Put(ResizePdfFixtures.N("Next"), item2);
-            item2.Put(ResizePdfFixtures.N("Next"), item3);
-            outlineRoot.Put(ResizePdfFixtures.N("First"), item1);
-            outlineRoot.Put(ResizePdfFixtures.N("Last"), item3);
-            catalog.Put(ResizePdfFixtures.N("Outlines"), outlineRoot);
+            _ = item1.Put(ResizePdfFixtures.N("Next"), item2);
+            _ = item2.Put(ResizePdfFixtures.N("Next"), item3);
+            _ = outlineRoot.Put(ResizePdfFixtures.N("First"), item1);
+            _ = outlineRoot.Put(ResizePdfFixtures.N("Last"), item3);
+            _ = catalog.Put(ResizePdfFixtures.N("Outlines"), outlineRoot);
 
             var legacyDests = new PdfDictionary();
-            legacyDests.Put(ResizePdfFixtures.N("legacy1"), ResizePdfFixtures.Objects(
+            _ = legacyDests.Put(ResizePdfFixtures.N("legacy1"), ResizePdfFixtures.Objects(
                 firstRef, ResizePdfFixtures.N("FitR"), new PdfNumber(10), new PdfNumber(20), new PdfNumber(110), new PdfNumber(220)));
-            legacyDests.Put(ResizePdfFixtures.N("legacy2"), ResizePdfFixtures.Dict(
+            _ = legacyDests.Put(ResizePdfFixtures.N("legacy2"), ResizePdfFixtures.Dict(
                 ("D", ResizePdfFixtures.Objects(secondRef, ResizePdfFixtures.N("FitV"), new PdfNumber(50)))));
-            catalog.Put(ResizePdfFixtures.N("Dests"), legacyDests);
+            _ = catalog.Put(ResizePdfFixtures.N("Dests"), legacyDests);
 
             var leaf = ResizePdfFixtures.Dict(
                 ("Limits", ResizePdfFixtures.Objects(new PdfString("k1"), new PdfString("k4"))),
@@ -376,10 +377,10 @@ public sealed class ResizePdfServiceTests
                     new PdfString("k2"), ResizePdfFixtures.Objects(secondRef, ResizePdfFixtures.N("FitBV"), new PdfNumber(30)),
                     new PdfString("k3"), ResizePdfFixtures.Objects(firstRef, ResizePdfFixtures.N("Fit"), new PdfNumber(999)),
                     new PdfString("k4"), ResizePdfFixtures.Objects(secondRef, ResizePdfFixtures.N("FitB")))));
-            catalog.Put(ResizePdfFixtures.N("Names"), ResizePdfFixtures.Dict(
+            _ = catalog.Put(ResizePdfFixtures.N("Names"), ResizePdfFixtures.Dict(
                 ("Dests", ResizePdfFixtures.Dict(("Kids", ResizePdfFixtures.Objects(leaf))))));
 
-            catalog.Put(ResizePdfFixtures.N("OpenAction"), ResizePdfFixtures.Objects(
+            _ = catalog.Put(ResizePdfFixtures.N("OpenAction"), ResizePdfFixtures.Objects(
                 firstRef, ResizePdfFixtures.N("FitH"), new PdfNumber(500)));
 
             ResizePdfFixtures.AddAnnotation(second, ResizePdfFixtures.Dict(
@@ -393,91 +394,91 @@ public sealed class ResizePdfServiceTests
         });
 
         string output = temp.Combine("out.pdf");
-        ResizeResult result = await ResizeAsync(input, output);
+        var result = await ResizeAsync(input, output);
         Assert.Equal(2, result.OutputPageCount);
 
-        const double scale1 = 595.276 / 512.0;
-        const double left1 = 50;
-        const double bottom1 = 60;
-        const double scale2 = 595.276 / 612.0;
-        const double left2 = -100;
-        const double bottom2 = -100;
-        double T1x(double x) => (x - left1) * scale1;
-        double T1y(double y) => (y - bottom1) * scale1;
-        double T2x(double x) => (x - left2) * scale2;
-        double T2y(double y) => (y - bottom2) * scale2;
+        const double SCALE1 = 595.276 / 512.0;
+        const double LEFT1 = 50;
+        const double BOTTOM1 = 60;
+        const double SCALE2 = 595.276 / 612.0;
+        const double LEFT2 = -100;
+        const double BOTTOM2 = -100;
+        double T1x(double x) => (x - LEFT1) * SCALE1;
+        double T1y(double y) => (y - BOTTOM1) * SCALE1;
+        double T2x(double x) => (x - LEFT2) * SCALE2;
+        double T2y(double y) => (y - BOTTOM2) * SCALE2;
 
         using var reader = new PdfReader(output);
         using var document = new PdfDocument(reader);
-        PdfDictionary catalog = document.GetCatalog().GetPdfObject();
+        var catalog = document.GetCatalog().GetPdfObject();
         int firstPageNumber = document.GetPage(1).GetPdfObject().GetIndirectReference()!.GetObjNumber();
         int secondPageNumber = document.GetPage(2).GetPdfObject().GetIndirectReference()!.GetObjNumber();
 
-        PdfDictionary outlines = Assert.IsType<PdfDictionary>(catalog.Get(PdfName.Outlines));
-        PdfDictionary item1 = Assert.IsType<PdfDictionary>(outlines.Get(PdfName.First));
-        PdfDictionary item2 = Assert.IsType<PdfDictionary>(item1.Get(PdfName.Next));
-        PdfDictionary item3 = Assert.IsType<PdfDictionary>(item2.Get(PdfName.Next));
-        PdfDictionary child = Assert.IsType<PdfDictionary>(item1.Get(PdfName.First));
+        var outlines = Assert.IsType<PdfDictionary>(catalog.Get(PdfName.Outlines));
+        var item1 = Assert.IsType<PdfDictionary>(outlines.Get(PdfName.First));
+        var item2 = Assert.IsType<PdfDictionary>(item1.Get(PdfName.Next));
+        var item3 = Assert.IsType<PdfDictionary>(item2.Get(PdfName.Next));
+        var child = Assert.IsType<PdfDictionary>(item1.Get(PdfName.First));
 
-        PdfArray item1Dest = Assert.IsType<PdfArray>(item1.Get(PdfName.Dest));
+        var item1Dest = Assert.IsType<PdfArray>(item1.Get(PdfName.Dest));
         Assert.Equal(firstPageNumber, ((PdfIndirectReference)item1Dest.Get(0, false)).GetObjNumber());
         Assert.Equal(ResizePdfFixtures.N("XYZ"), item1Dest.GetAsName(1));
         Assert.Equal(T1x(100), item1Dest.GetAsNumber(2)!.DoubleValue(), 0.01);
         Assert.Equal(T1y(700), item1Dest.GetAsNumber(3)!.DoubleValue(), 0.01);
         Assert.Equal(0, item1Dest.GetAsNumber(4)!.DoubleValue(), 0.01);
 
-        PdfArray childDest = Assert.IsType<PdfArray>(child.Get(PdfName.Dest));
+        var childDest = Assert.IsType<PdfArray>(child.Get(PdfName.Dest));
         Assert.Equal(secondPageNumber, ((PdfIndirectReference)childDest.Get(0, false)).GetObjNumber());
         Assert.Equal(ResizePdfFixtures.N("FitH"), childDest.GetAsName(1));
         Assert.Equal(T2y(200), childDest.GetAsNumber(2)!.DoubleValue(), 0.01);
 
-        PdfDictionary item2Action = Assert.IsType<PdfDictionary>(item2.Get(PdfName.A));
-        PdfArray item2Dest = Assert.IsType<PdfArray>(item2Action.Get(PdfName.D));
+        var item2Action = Assert.IsType<PdfDictionary>(item2.Get(PdfName.A));
+        var item2Dest = Assert.IsType<PdfArray>(item2Action.Get(PdfName.D));
         Assert.Equal(ResizePdfFixtures.N("FitR"), item2Dest.GetAsName(1));
         ResizePdfFixtures.AssertClose(T2x(0), item2Dest.GetAsNumber(2)!.DoubleValue());
         ResizePdfFixtures.AssertClose(T2y(0), item2Dest.GetAsNumber(3)!.DoubleValue());
         ResizePdfFixtures.AssertClose(T2x(100), item2Dest.GetAsNumber(4)!.DoubleValue());
         ResizePdfFixtures.AssertClose(T2y(100), item2Dest.GetAsNumber(5)!.DoubleValue());
 
-        PdfDictionary item3Action = Assert.IsType<PdfDictionary>(item3.Get(PdfName.A));
-        Assert.IsType<PdfString>(item3Action.Get(PdfName.D));
+        var item3Action = Assert.IsType<PdfDictionary>(item3.Get(PdfName.A));
+        _ = Assert.IsType<PdfString>(item3Action.Get(PdfName.D));
 
-        PdfDictionary legacyDests = Assert.IsType<PdfDictionary>(catalog.Get(PdfName.Dests));
-        PdfArray legacy1 = Assert.IsType<PdfArray>(legacyDests.Get(ResizePdfFixtures.N("legacy1")));
+        var legacyDests = Assert.IsType<PdfDictionary>(catalog.Get(PdfName.Dests));
+        var legacy1 = Assert.IsType<PdfArray>(legacyDests.Get(ResizePdfFixtures.N("legacy1")));
         Assert.Equal(ResizePdfFixtures.N("FitR"), legacy1.GetAsName(1));
         Assert.Equal(T1x(10), legacy1.GetAsNumber(2)!.DoubleValue(), 0.01);
         Assert.Equal(T1y(20), legacy1.GetAsNumber(3)!.DoubleValue(), 0.01);
         Assert.Equal(T1x(110), legacy1.GetAsNumber(4)!.DoubleValue(), 0.01);
         Assert.Equal(T1y(220), legacy1.GetAsNumber(5)!.DoubleValue(), 0.01);
-        PdfDictionary legacy2 = Assert.IsType<PdfDictionary>(legacyDests.Get(ResizePdfFixtures.N("legacy2")));
-        PdfArray legacy2Dest = Assert.IsType<PdfArray>(legacy2.Get(PdfName.D));
+        var legacy2 = Assert.IsType<PdfDictionary>(legacyDests.Get(ResizePdfFixtures.N("legacy2")));
+        var legacy2Dest = Assert.IsType<PdfArray>(legacy2.Get(PdfName.D));
         Assert.Equal(T2x(50), legacy2Dest.GetAsNumber(2)!.DoubleValue(), 0.01);
 
-        PdfDictionary names = Assert.IsType<PdfDictionary>(catalog.Get(PdfName.Names));
-        PdfDictionary namesRoot = Assert.IsType<PdfDictionary>(names.Get(PdfName.Dests));
-        PdfDictionary namesLeaf = Assert.IsType<PdfDictionary>(Assert.IsType<PdfArray>(namesRoot.Get(PdfName.Kids)).GetAsDictionary(0));
-        PdfArray namesArray = Assert.IsType<PdfArray>(namesLeaf.Get(PdfName.Names));
-        PdfArray k1 = Assert.IsType<PdfArray>(namesArray.Get(1));
+        var names = Assert.IsType<PdfDictionary>(catalog.Get(PdfName.Names));
+        var namesRoot = Assert.IsType<PdfDictionary>(names.Get(PdfName.Dests));
+        var namesLeaf = Assert.IsType<PdfDictionary>(Assert.IsType<PdfArray>(namesRoot.Get(PdfName.Kids)).GetAsDictionary(0));
+        var namesArray = Assert.IsType<PdfArray>(namesLeaf.Get(PdfName.Names));
+        var k1 = Assert.IsType<PdfArray>(namesArray.Get(1));
         Assert.Equal(T1x(300), k1.GetAsNumber(2)!.DoubleValue(), 0.01);
         Assert.Equal(T1y(400), k1.GetAsNumber(3)!.DoubleValue(), 0.01);
         Assert.Equal(2, k1.GetAsNumber(4)!.DoubleValue(), 0.01);
-        PdfArray k2 = Assert.IsType<PdfArray>(namesArray.Get(3));
+        var k2 = Assert.IsType<PdfArray>(namesArray.Get(3));
         Assert.Equal(T2x(30), k2.GetAsNumber(2)!.DoubleValue(), 0.01);
-        PdfArray k3 = Assert.IsType<PdfArray>(namesArray.Get(5));
+        var k3 = Assert.IsType<PdfArray>(namesArray.Get(5));
         Assert.Equal(ResizePdfFixtures.N("Fit"), k3.GetAsName(1));
         Assert.Equal(999, k3.GetAsNumber(2)!.DoubleValue(), 0.01);
-        PdfArray k4 = Assert.IsType<PdfArray>(namesArray.Get(7));
+        var k4 = Assert.IsType<PdfArray>(namesArray.Get(7));
         Assert.Equal(ResizePdfFixtures.N("FitB"), k4.GetAsName(1));
 
-        PdfArray openAction = Assert.IsType<PdfArray>(catalog.Get(PdfName.OpenAction));
+        var openAction = Assert.IsType<PdfArray>(catalog.Get(PdfName.OpenAction));
         Assert.Equal(ResizePdfFixtures.N("FitH"), openAction.GetAsName(1));
         Assert.Equal(T1y(500), openAction.GetAsNumber(2)!.DoubleValue(), 0.01);
 
-        PdfDictionary goToR = ReadAnnotation(document.GetPage(2), 0);
-        ResizePdfFixtures.AssertClose(TransformRect([0, 0, 10, 10], left2, bottom2, scale2), ReadNumbers(goToR, PdfName.Rect));
-        PdfDictionary goToRAction = Assert.IsType<PdfDictionary>(goToR.Get(PdfName.A));
+        var goToR = ReadAnnotation(document.GetPage(2), 0);
+        ResizePdfFixtures.AssertClose(TransformRect([0, 0, 10, 10], LEFT2, BOTTOM2, SCALE2), ReadNumbers(goToR, PdfName.Rect));
+        var goToRAction = Assert.IsType<PdfDictionary>(goToR.Get(PdfName.A));
         Assert.Equal(ResizePdfFixtures.N("GoToR"), goToRAction.GetAsName(PdfName.S));
-        PdfArray goToRDestination = Assert.IsType<PdfArray>(goToRAction.Get(PdfName.D));
+        var goToRDestination = Assert.IsType<PdfArray>(goToRAction.Get(PdfName.D));
         Assert.Equal(1, goToRDestination.GetAsNumber(2)!.DoubleValue(), 0.01);
         Assert.Equal(2, goToRDestination.GetAsNumber(3)!.DoubleValue(), 0.01);
         Assert.Equal(3, goToRDestination.GetAsNumber(4)!.DoubleValue(), 0.01);
@@ -493,21 +494,21 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("input.pdf");
-        ResizePdfFixtures.CreatePdf(input, document =>
+        _ = ResizePdfFixtures.CreatePdf(input, document =>
         {
-            PdfPage page = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792], rotate: rotation, userUnit: 2);
+            var page = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792], rotate: rotation, userUnit: 2);
             ResizePdfFixtures.DrawLine(page);
         });
         string output = temp.Combine("out.pdf");
 
-        ResizeResult result = await ResizeAsync(input, output);
+        var result = await ResizeAsync(input, output);
         Assert.Equal(1, result.OutputPageCount);
 
         double sourceDisplayWidth = (rotation is 0 or 180 ? 612.0 : 792.0) * 2;
         double scale = 595.276 / sourceDisplayWidth;
         using var reader = new PdfReader(output);
         using var document = new PdfDocument(reader);
-        PdfDictionary pageDictionary = document.GetPage(1).GetPdfObject();
+        var pageDictionary = document.GetPage(1).GetPdfObject();
         Assert.Equal(2, pageDictionary.GetAsNumber(PdfName.UserUnit)!.DoubleValue(), 6);
         Assert.Equal(rotation, pageDictionary.GetAsNumber(PdfName.Rotate)!.IntValue());
         double[] outputMedia = ReadNumbers(pageDictionary, PdfName.MediaBox);
@@ -525,22 +526,22 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("input.pdf");
-        ResizePdfFixtures.CreatePdf(input, document =>
+        _ = ResizePdfFixtures.CreatePdf(input, document =>
         {
-            PdfPage valid = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]);
+            var valid = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]);
             ResizePdfFixtures.DrawLine(valid);
-            PdfPage invalid = ResizePdfFixtures.AddPage(document, [0, 0, 0, 100]);
+            var invalid = ResizePdfFixtures.AddPage(document, [0, 0, 0, 100]);
             ResizePdfFixtures.DrawLine(invalid);
         });
         byte[] originalBytes = File.ReadAllBytes(input);
         string output = temp.Combine("out.pdf");
 
-        ResizeResult result = await ResizeAsync(input, output);
+        var result = await ResizeAsync(input, output);
 
         Assert.Equal(2, result.InputPageCount);
         Assert.Equal(1, result.ValidPageCount);
         Assert.Equal(0, result.OutputPageCount);
-        ProcessingFailure failure = Assert.Single(result.Failures);
+        var failure = Assert.Single(result.Failures);
         Assert.Equal(2, failure.PageNumber);
         Assert.Equal(input, failure.SourcePath);
         Assert.False(string.IsNullOrWhiteSpace(failure.Message));
@@ -553,19 +554,19 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("input.pdf");
-        ResizePdfFixtures.CreatePdf(input, document =>
+        _ = ResizePdfFixtures.CreatePdf(input, document =>
         {
-            ResizePdfFixtures.AddPage(document, [0, 0, 0, 100]);
-            ResizePdfFixtures.AddPage(document, [0, 0, 612, 792], rotate: 45);
+            _ = ResizePdfFixtures.AddPage(document, [0, 0, 0, 100]);
+            _ = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792], rotate: 45);
         });
         string output = temp.Combine("out.pdf");
 
-        ResizeResult result = await ResizeAsync(input, output);
+        var result = await ResizeAsync(input, output);
 
         Assert.Equal(2, result.InputPageCount);
         Assert.Equal(0, result.ValidPageCount);
         Assert.Equal(0, result.OutputPageCount);
-        Assert.Equal([1, 2], result.Failures.Select(f => f.PageNumber!.Value).ToArray());
+        Assert.Equal([1, 2], [.. result.Failures.Select(f => f.PageNumber!.Value)]);
         Assert.False(File.Exists(output));
     }
 
@@ -574,10 +575,10 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("empty.pdf");
-        ResizePdfFixtures.CreateZeroPagePdf(input);
+        _ = ResizePdfFixtures.CreateZeroPagePdf(input);
         string output = temp.Combine("out.pdf");
 
-        ResizeResult result = await ResizeAsync(input, output);
+        var result = await ResizeAsync(input, output);
 
         Assert.Equal(0, result.InputPageCount);
         Assert.Equal(0, result.ValidPageCount);
@@ -605,19 +606,19 @@ public sealed class ResizePdfServiceTests
             ("post-transform-limit", document => ResizePdfFixtures.AddPage(document, [0, 0, 1e9, 100], [0, 0, 100, 100])),
         };
 
-        foreach ((string name, Action<PdfDocument> build) in cases)
+        foreach ((string name, var build) in cases)
         {
             using var temp = new ResizeTempDirectory();
             string input = temp.Combine(name + ".pdf");
-            ResizePdfFixtures.CreatePdf(input, build);
+            _ = ResizePdfFixtures.CreatePdf(input, build);
             string output = temp.Combine(name + "_out.pdf");
 
-            ResizeResult result = await ResizeAsync(input, output);
+            var result = await ResizeAsync(input, output);
 
             Assert.True(result.InputPageCount == 1, name);
             Assert.True(result.ValidPageCount == 0, name);
             Assert.True(result.OutputPageCount == 0, name);
-            ProcessingFailure failure = Assert.Single(result.Failures);
+            var failure = Assert.Single(result.Failures);
             Assert.True(failure.PageNumber == 1, name);
             Assert.False(File.Exists(output), name);
         }
@@ -628,10 +629,10 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("input.pdf");
-        ResizePdfFixtures.CreatePdf(input, document => ResizePdfFixtures.AddPage(document, [0, 0, 14400, 100]));
+        _ = ResizePdfFixtures.CreatePdf(input, document => ResizePdfFixtures.AddPage(document, [0, 0, 14400, 100]));
         string output = temp.Combine("out.pdf");
 
-        ResizeResult result = await ResizeAsync(input, output);
+        var result = await ResizeAsync(input, output);
 
         Assert.Equal(1, result.OutputPageCount);
         using var reader = new PdfReader(output);
@@ -645,19 +646,19 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("encrypted.pdf");
-        ResizePdfFixtures.CreateEncryptedPdf(input, "user-pw", "owner-pw", document =>
+        _ = ResizePdfFixtures.CreateEncryptedPdf(input, "user-pw", "owner-pw", document =>
         {
-            PdfPage page = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]);
+            var page = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]);
             ResizePdfFixtures.DrawLine(page);
         });
 
         string userOutput = temp.Combine("user_out.pdf");
-        ResizeResult userResult = await ResizeAsync(input, userOutput, "user-pw");
+        var userResult = await ResizeAsync(input, userOutput, "user-pw");
         Assert.Equal(1, userResult.OutputPageCount);
         Assert.True(File.Exists(userOutput));
 
         string ownerOutput = temp.Combine("owner_out.pdf");
-        ResizeResult ownerResult = await ResizeAsync(input, ownerOutput, "owner-pw");
+        var ownerResult = await ResizeAsync(input, ownerOutput, "owner-pw");
         Assert.Equal(1, ownerResult.OutputPageCount);
         Assert.True(File.Exists(ownerOutput));
 
@@ -674,19 +675,16 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("encrypted.pdf");
-        ResizePdfFixtures.CreateEncryptedPdf(input, "user-pw", "owner-pw", document =>
-        {
-            ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]);
-        });
+        _ = ResizePdfFixtures.CreateEncryptedPdf(input, "user-pw", "owner-pw", document => _ = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]));
 
         string missingOutput = temp.Combine("missing_out.pdf");
-        PdfPasswordException missing = await Assert.ThrowsAsync<PdfPasswordException>(() => ResizeAsync(input, missingOutput));
+        var missing = await Assert.ThrowsAsync<PdfPasswordException>(() => ResizeAsync(input, missingOutput));
         Assert.Contains("--password", missing.Message);
         Assert.DoesNotContain("iText", missing.Message);
         Assert.False(File.Exists(missingOutput));
 
         string wrongOutput = temp.Combine("wrong_out.pdf");
-        PdfPasswordException wrong = await Assert.ThrowsAsync<PdfPasswordException>(() => ResizeAsync(input, wrongOutput, "wrong-pw"));
+        var wrong = await Assert.ThrowsAsync<PdfPasswordException>(() => ResizeAsync(input, wrongOutput, "wrong-pw"));
         Assert.Contains("--password", wrong.Message);
         Assert.DoesNotContain("iText", wrong.Message);
         Assert.False(File.Exists(wrongOutput));
@@ -697,19 +695,16 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("owner-only.pdf");
-        ResizePdfFixtures.CreateEncryptedPdf(input, string.Empty, "owner-pw", document =>
-        {
-            ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]);
-        });
+        _ = ResizePdfFixtures.CreateEncryptedPdf(input, string.Empty, "owner-pw", document => _ = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]));
 
         // iText can open this PDF with the empty user password; permissions are not enforced.
         string noPasswordOutput = temp.Combine("none_out.pdf");
-        ResizeResult noPasswordResult = await ResizeAsync(input, noPasswordOutput);
+        var noPasswordResult = await ResizeAsync(input, noPasswordOutput);
         Assert.Equal(1, noPasswordResult.OutputPageCount);
         Assert.True(File.Exists(noPasswordOutput));
 
         string ownerOutput = temp.Combine("owner_out.pdf");
-        ResizeResult ownerResult = await ResizeAsync(input, ownerOutput, "owner-pw");
+        var ownerResult = await ResizeAsync(input, ownerOutput, "owner-pw");
         Assert.Equal(1, ownerResult.OutputPageCount);
         Assert.True(File.Exists(ownerOutput));
 
@@ -730,7 +725,7 @@ public sealed class ResizePdfServiceTests
         string corruptInput = temp.Combine("corrupt.pdf");
         File.WriteAllText(corruptInput, "this is not a PDF file");
         string corruptOutput = temp.Combine("corrupt_out.pdf");
-        OperationException corrupt = await Assert.ThrowsAsync<OperationException>(() => ResizeAsync(corruptInput, corruptOutput));
+        var corrupt = await Assert.ThrowsAsync<OperationException>(() => ResizeAsync(corruptInput, corruptOutput));
         Assert.DoesNotContain("iText", corrupt.Message);
         Assert.False(File.Exists(corruptOutput));
         Assert.Equal("this is not a PDF file", File.ReadAllText(corruptInput));
@@ -741,7 +736,7 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("input.pdf");
-        ResizePdfFixtures.CreatePdf(input, document => ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]));
+        _ = ResizePdfFixtures.CreatePdf(input, document => ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]));
         byte[] originalBytes = File.ReadAllBytes(input);
 
         string missingDirectoryOutput = temp.Combine("no-such-dir", "out.pdf");
@@ -758,7 +753,7 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("input.pdf");
-        ResizePdfFixtures.CreatePdf(input, document => ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]));
+        _ = ResizePdfFixtures.CreatePdf(input, document => ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]));
         byte[] originalBytes = File.ReadAllBytes(input);
         string output = temp.Combine("out.pdf");
         using var source = new CancellationTokenSource();
@@ -774,16 +769,16 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("input.pdf");
-        ResizePdfFixtures.CreatePdf(input, document =>
+        _ = ResizePdfFixtures.CreatePdf(input, document =>
         {
-            ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]);
-            ResizePdfFixtures.AddPage(document, [0, 0, 100, 200]);
+            _ = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]);
+            _ = ResizePdfFixtures.AddPage(document, [0, 0, 100, 200]);
         });
         string output = temp.Combine("out.pdf");
         var commandOutput = new FakeCommandOutput();
         var service = new ResizePdfService(commandOutput);
 
-        ResizeResult result = await service.ResizeAsync(input, output, null, CancellationToken.None);
+        var result = await service.ResizeAsync(input, output, null, CancellationToken.None);
 
         Assert.Equal(2, result.OutputPageCount);
         Assert.Collection(
@@ -809,20 +804,20 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("input.pdf");
-        ResizePdfFixtures.CreatePdf(input, document =>
+        _ = ResizePdfFixtures.CreatePdf(input, document =>
         {
-            PdfPage page = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]);
+            var page = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]);
             ResizePdfFixtures.DrawLine(page);
             ResizePdfFixtures.DrawSecondContentStream(page);
         });
         string output = temp.Combine("out.pdf");
 
-        ResizeResult result = await ResizeAsync(input, output);
+        var result = await ResizeAsync(input, output);
         Assert.Equal(1, result.OutputPageCount);
 
         using var reader = new PdfReader(output);
         using var document = new PdfDocument(reader);
-        PdfPage page = document.GetPage(1);
+        var page = document.GetPage(1);
         Assert.Equal(4, page.GetContentStreamCount());
         string first = System.Text.Encoding.ASCII.GetString(page.GetStreamBytes(0));
         string last = System.Text.Encoding.ASCII.GetString(page.GetStreamBytes(page.GetContentStreamCount() - 1));
@@ -837,25 +832,25 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("inherited.pdf");
-        ResizePdfFixtures.CreatePdf(input, document =>
+        _ = ResizePdfFixtures.CreatePdf(input, document =>
         {
-            PdfPage page = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792], rotate: 90);
-            PdfDictionary pageDictionary = page.GetPdfObject();
-            PdfDictionary parent = Assert.IsType<PdfDictionary>(pageDictionary.Get(PdfName.Parent));
-            pageDictionary.Remove(PdfName.MediaBox);
-            pageDictionary.Remove(PdfName.Rotate);
-            parent.Put(PdfName.MediaBox, ResizePdfFixtures.Ar(-10, -20, 602, 772));
-            parent.Put(PdfName.Rotate, ResizePdfFixtures.Num(90));
+            var page = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792], rotate: 90);
+            var pageDictionary = page.GetPdfObject();
+            var parent = Assert.IsType<PdfDictionary>(pageDictionary.Get(PdfName.Parent));
+            _ = pageDictionary.Remove(PdfName.MediaBox);
+            _ = pageDictionary.Remove(PdfName.Rotate);
+            _ = parent.Put(PdfName.MediaBox, ResizePdfFixtures.Ar(-10, -20, 602, 772));
+            _ = parent.Put(PdfName.Rotate, ResizePdfFixtures.Num(90));
         });
         string output = temp.Combine("out.pdf");
 
-        ResizeResult result = await ResizeAsync(input, output);
+        var result = await ResizeAsync(input, output);
         Assert.Equal(1, result.OutputPageCount);
 
         double scale = 595.276 / 792.0;
         using var reader = new PdfReader(output);
         using var document = new PdfDocument(reader);
-        PdfDictionary outputDictionary = document.GetPage(1).GetPdfObject();
+        var outputDictionary = document.GetPage(1).GetPdfObject();
         ResizePdfFixtures.AssertClose(TransformRect([-10, -20, 602, 772], -10, -20, scale), ReadNumbers(outputDictionary, PdfName.MediaBox));
         Assert.Equal(90, document.GetPage(1).GetRotation());
         Assert.False(outputDictionary.ContainsKey(PdfName.Rotate));
@@ -869,19 +864,19 @@ public sealed class ResizePdfServiceTests
     {
         using var temp = new ResizeTempDirectory();
         string input = temp.Combine("blank.pdf");
-        ResizePdfFixtures.CreatePdf(input, document =>
+        _ = ResizePdfFixtures.CreatePdf(input, document =>
         {
-            PdfPage page = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]);
-            page.GetPdfObject().Remove(PdfName.Contents);
+            var page = ResizePdfFixtures.AddPage(document, [0, 0, 612, 792]);
+            _ = page.GetPdfObject().Remove(PdfName.Contents);
         });
         string output = temp.Combine("out.pdf");
 
-        ResizeResult result = await ResizeAsync(input, output);
+        var result = await ResizeAsync(input, output);
         Assert.Equal(1, result.OutputPageCount);
 
         using var reader = new PdfReader(output);
         using var document = new PdfDocument(reader);
-        PdfPage page = document.GetPage(1);
+        var page = document.GetPage(1);
         Assert.Equal(2, page.GetContentStreamCount());
         string first = System.Text.Encoding.ASCII.GetString(page.GetStreamBytes(0));
         string last = System.Text.Encoding.ASCII.GetString(page.GetStreamBytes(1));

@@ -1,10 +1,9 @@
 using System.Diagnostics;
-
+using iText.Kernel.Colors;
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Canvas;
-using iText.Kernel.Colors;
-
+using RanaPdfTool.Tests.TestFixtures;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Metadata.Profiles.Exif;
@@ -34,11 +33,11 @@ public sealed class RenderingTests
             image.Save(jpegPath, new JpegEncoder { Quality = 95 });
         }
         string pdf = temp.Combine("out.pdf");
-        CliResult merge = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", pdf);
+        var merge = await CliRunner.RunAsync(temp.Path, "merge", "-s", source, "-d", pdf);
         Assert.Equal(0, merge.ExitCode);
 
         string rendered = await RenderFirstPageAsync(pdf, temp, dpi: 144);
-        using Image<Rgb24> result = Image.Load<Rgb24>(rendered);
+        using var result = Image.Load<Rgb24>(rendered);
         Assert.Equal(80, result.Width);
         Assert.Equal(160, result.Height);
         // Orientation 6 rotates 90 degrees clockwise:
@@ -59,26 +58,26 @@ public sealed class RenderingTests
         byte[] samples = [255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 0];
         using (var document = new PdfDocument(new PdfWriter(pdf)))
         {
-            PdfPage page = document.AddNewPage(new PageSize(100, 100));
-            ExtractionTestSupport.AddRawImage(document, page, "Im1", samples, PdfName.DeviceRGB, 2, 2, decode: [1, 0, 1, 0, 1, 0]);
+            var page = document.AddNewPage(new PageSize(100, 100));
+            _ = ExtractionTestSupport.AddRawImage(document, page, "Im1", samples, PdfName.DeviceRGB, 2, 2, decode: [1, 0, 1, 0, 1, 0]);
             ExtractionTestSupport.SetContent(page, "q 100 0 0 100 0 0 cm /Im1 Do Q\n");
         }
 
         string rendered = await RenderFirstPageAsync(pdf, temp, dpi: 144);
-        using Image<Rgb24> renderImage = Image.Load<Rgb24>(rendered);
+        using var renderImage = Image.Load<Rgb24>(rendered);
 
         string destination = temp.Combine("extract");
-        CliResult extract = await CliRunner.RunAsync(temp.Path, "extract", "-f", pdf, "-d", destination, "--raw");
+        var extract = await CliRunner.RunAsync(temp.Path, "extract", "-f", pdf, "-d", destination, "--raw");
         Assert.Equal(0, extract.ExitCode);
-        using Image<Rgb24> extracted = Image.Load<Rgb24>(System.IO.Path.Combine(destination, "page_1_img_1.png"));
+        using var extracted = Image.Load<Rgb24>(System.IO.Path.Combine(destination, "page_1_img_1.png"));
 
         for (int row = 0; row < 2; row++)
-        for (int col = 0; col < 2; col++)
-        {
-            Rgb24 actual = renderImage[25 + col * 100, 25 + row * 100];
-            Rgb24 expected = extracted[col, row];
-            AssertColor(actual, expected.R, expected.G, expected.B, tolerance: 6);
-        }
+            for (int col = 0; col < 2; col++)
+            {
+                var actual = renderImage[25 + (col * 100), 25 + (row * 100)];
+                var expected = extracted[col, row];
+                AssertColor(actual, expected.R, expected.G, expected.B, tolerance: 6);
+            }
     }
 
     [Fact]
@@ -87,15 +86,15 @@ public sealed class RenderingTests
     {
         using var temp = new TemporaryDirectory();
         string pdf = temp.Combine("cropped.pdf");
-        ResizePdfFixtures.CreatePdf(pdf, document =>
+        _ = ResizePdfFixtures.CreatePdf(pdf, document =>
         {
-            PdfPage page = ResizePdfFixtures.AddPage(document, [0, 0, 100, 200], cropBox: [0, 0, 50, 200], rotate: 90);
+            var page = ResizePdfFixtures.AddPage(document, [0, 0, 100, 200], cropBox: [0, 0, 50, 200], rotate: 90);
             var canvas = new PdfCanvas(page);
-            canvas.SetFillColor(new DeviceRgb(0, 255, 0)).Rectangle(0, 0, 50, 200).Fill();
-            canvas.SetFillColor(new DeviceRgb(0, 0, 255)).Rectangle(50, 0, 50, 200).Fill();
+            _ = canvas.SetFillColor(new DeviceRgb(0, 255, 0)).Rectangle(0, 0, 50, 200).Fill();
+            _ = canvas.SetFillColor(new DeviceRgb(0, 0, 255)).Rectangle(50, 0, 50, 200).Fill();
         });
 
-        CliResult resize = await CliRunner.RunAsync(temp.Path, "resize", "-f", pdf, "-s", "rendered");
+        var resize = await CliRunner.RunAsync(temp.Path, "resize", "-f", pdf, "-s", "rendered");
         Assert.Equal(0, resize.ExitCode);
         string output = temp.Combine("cropped_rendered.pdf");
         Assert.True(File.Exists(output));
@@ -103,42 +102,39 @@ public sealed class RenderingTests
         using (var reader = new PdfReader(output))
         using (var document = new PdfDocument(reader))
         {
-            PdfPage page = document.GetPage(1);
+            var page = document.GetPage(1);
             Assert.Equal(90, page.GetRotation());
             Assert.InRange(page.GetCropBox().GetHeight(), 595.26, 595.29);
             Assert.InRange(page.GetCropBox().GetWidth(), 148.81, 148.83);
         }
 
         string rendered = await RenderFirstPageAsync(output, temp, dpi: 72);
-        using Image<Rgb24> image = Image.Load<Rgb24>(rendered);
-        Rgb24 center = image[image.Width / 2, image.Height / 2];
+        using var image = Image.Load<Rgb24>(rendered);
+        var center = image[image.Width / 2, image.Height / 2];
         AssertColor(center, 0, 255, 0);
-        Rgb24 left = image[10, image.Height / 2];
+        var left = image[10, image.Height / 2];
         AssertColor(left, 0, 255, 0);
-        Rgb24 right = image[image.Width - 10, image.Height / 2];
+        var right = image[image.Width - 10, image.Height / 2];
         AssertColor(right, 0, 255, 0);
     }
 
-    private static void PaintQuadrants(Image<Rgba32> image)
-    {
-        image.ProcessPixelRows(accessor =>
-        {
-            for (int y = 0; y < accessor.Height; y++)
-            {
-                Span<Rgba32> row = accessor.GetRowSpan(y);
-                for (int x = 0; x < row.Length; x++)
-                {
-                    row[x] = (x < image.Width / 2, y < image.Height / 2) switch
-                    {
-                        (true, true) => new Rgba32(255, 0, 0),
-                        (false, true) => new Rgba32(0, 255, 0),
-                        (true, false) => new Rgba32(0, 0, 255),
-                        _ => new Rgba32(255, 255, 0)
-                    };
-                }
-            }
-        });
-    }
+    private static void PaintQuadrants(Image<Rgba32> image) => image.ProcessPixelRows(accessor =>
+                                                                    {
+                                                                        for (int y = 0; y < accessor.Height; y++)
+                                                                        {
+                                                                            var row = accessor.GetRowSpan(y);
+                                                                            for (int x = 0; x < row.Length; x++)
+                                                                            {
+                                                                                row[x] = (x < image.Width / 2, y < image.Height / 2) switch
+                                                                                {
+                                                                                    (true, true) => new Rgba32(255, 0, 0),
+                                                                                    (false, true) => new Rgba32(0, 255, 0),
+                                                                                    (true, false) => new Rgba32(0, 0, 255),
+                                                                                    _ => new Rgba32(255, 255, 0)
+                                                                                };
+                                                                            }
+                                                                        }
+                                                                    });
 
     private static void AssertColor(Rgb24 actual, int r, int g, int b, int tolerance = 10)
     {
@@ -163,8 +159,8 @@ public sealed class RenderingTests
         })
             start.ArgumentList.Add(arg);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Ghostscript is required for rendering tests.");
-        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
         string err = await stderr;
         _ = await stdout;

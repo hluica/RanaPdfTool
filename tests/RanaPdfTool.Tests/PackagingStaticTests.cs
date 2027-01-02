@@ -77,15 +77,15 @@ public sealed class PackagingStaticTests
         int start = workflowYaml.IndexOf(anchor, StringComparison.Ordinal);
         Assert.True(start >= 0, "Workflow must contain the job '" + jobName + "'.");
         start += anchor.Length;
-        Match next = Regex.Match(workflowYaml[start..], @"\n  [A-Za-z0-9_-]+:\n");
+        var next = Regex.Match(workflowYaml[start..], @"\n  [A-Za-z0-9_-]+:\n");
         return next.Success ? workflowYaml[start..(start + next.Index)] : workflowYaml[start..];
     }
 
     [Fact]
     public void GlobalJsonPinsSdk404WithRollForwardDisabled()
     {
-        using JsonDocument document = JsonDocument.Parse(ReadRepoFile("global.json"));
-        JsonElement sdk = document.RootElement.GetProperty("sdk");
+        using var document = JsonDocument.Parse(ReadRepoFile("global.json"));
+        var sdk = document.RootElement.GetProperty("sdk");
         Assert.Equal("10.0.404", sdk.GetProperty("version").GetString());
         Assert.Equal("disable", sdk.GetProperty("rollForward").GetString());
     }
@@ -103,6 +103,7 @@ public sealed class PackagingStaticTests
         Assert.Contains("ubuntu-latest", testJob, StringComparison.Ordinal);
         Assert.DoesNotContain("macos-latest", testJob, StringComparison.Ordinal);
         Assert.Contains("dotnet restore --locked-mode", testJob, StringComparison.Ordinal);
+        Assert.Contains("dotnet format RanaPdfTool.slnx --no-restore --verify-no-changes", testJob, StringComparison.Ordinal);
         Assert.Contains("dotnet build -c Release --no-restore", testJob, StringComparison.Ordinal);
         Assert.Contains("-p:ContinuousIntegrationBuild=true", testJob, StringComparison.Ordinal);
         Assert.Contains("dotnet test tests/RanaPdfTool.Tests/RanaPdfTool.Tests.csproj -c Release --no-build", testJob, StringComparison.Ordinal);
@@ -122,9 +123,7 @@ public sealed class PackagingStaticTests
     [Fact]
     public void AllWorkflowActionsArePinnedToFullCommitShas()
     {
-        string[] workflows = Directory.GetFiles(Path.Combine(RepoRoot, ".github", "workflows"))
-            .Where(path => path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase))
-            .ToArray();
+        string[] workflows = [.. Directory.GetFiles(Path.Combine(RepoRoot, ".github", "workflows")).Where(path => path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase))];
         Assert.NotEmpty(workflows);
 
         int usesCount = 0;
@@ -132,7 +131,7 @@ public sealed class PackagingStaticTests
         {
             foreach (string line in File.ReadAllLines(workflow))
             {
-                Match match = Regex.Match(line, @"^\s*(?:-\s*)?uses:\s*(\S+)");
+                var match = Regex.Match(line, @"^\s*(?:-\s*)?uses:\s*(\S+)");
                 if (!match.Success)
                     continue;
 
@@ -194,6 +193,7 @@ public sealed class PackagingStaticTests
         Assert.Contains("windows-latest", test, StringComparison.Ordinal);
         Assert.Contains("ubuntu-latest", test, StringComparison.Ordinal);
         Assert.DoesNotContain("macos-latest", test, StringComparison.Ordinal);
+        Assert.Contains("dotnet format RanaPdfTool.slnx --no-restore --verify-no-changes", test, StringComparison.Ordinal);
         Assert.Contains("dotnet test tests/RanaPdfTool.Tests/RanaPdfTool.Tests.csproj -c Release --no-build", test, StringComparison.Ordinal);
     }
 
@@ -258,6 +258,7 @@ public sealed class PackagingStaticTests
             "v5.0.0",
             "v5.0.1",
             "v5.1.0",
+            "v5.1.1",
             "v4.0.1",
             "v3.2.2",
             "v3.0.3",
@@ -335,7 +336,7 @@ public sealed class PackagingStaticTests
     public void CurrentSixLaborsLicenseIsValidAndExpiresOn20280127()
     {
         string content = ReadRepoFile("sixlabors.lic");
-        Match match = Regex.Match(content, "ExpiryDateUtc=([^;]+)");
+        var match = Regex.Match(content, "ExpiryDateUtc=([^;]+)");
         Assert.True(match.Success, "sixlabors.lic must contain ExpiryDateUtc=.");
 
         Assert.True(
@@ -343,7 +344,7 @@ public sealed class PackagingStaticTests
                 match.Groups[1].Value,
                 System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
-                out DateTimeOffset expiry),
+                out var expiry),
             "ExpiryDateUtc must be a parseable UTC timestamp.");
         Assert.Equal(new DateTime(2028, 1, 27), expiry.UtcDateTime.Date);
         Assert.True(expiry > DateTimeOffset.UtcNow, "The Six Labors license key must not be expired.");
@@ -357,35 +358,35 @@ public sealed class PackagingStaticTests
         Assert.True(File.Exists(script), "scripts/check-sixlabors-license.sh must exist.");
 
         string temp = Path.Combine(Path.GetTempPath(), "rana-license-tests-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(temp);
+        _ = Directory.CreateDirectory(temp);
         try
         {
             string expired = WriteLicense(temp, "expired.lic", DateTime.UtcNow.AddDays(-1));
-            ProcessResult expiredResult = RunBash(bash, script, expired);
+            var expiredResult = RunBash(bash, script, expired);
             Assert.NotEqual(0, expiredResult.ExitCode);
             Assert.Contains("expired", expiredResult.StdErr, StringComparison.OrdinalIgnoreCase);
 
             string invalid = WriteLicense(temp, "invalid.lic", null, "Id=x;ExpiryDateUtc=not-a-date;Key=y");
-            ProcessResult invalidResult = RunBash(bash, script, invalid);
+            var invalidResult = RunBash(bash, script, invalid);
             Assert.NotEqual(0, invalidResult.ExitCode);
             Assert.Contains("not a valid UTC timestamp", invalidResult.StdErr, StringComparison.OrdinalIgnoreCase);
 
             string missing = Path.Combine(temp, "missing.lic");
             File.WriteAllText(missing, "Id=x;Key=y");
-            ProcessResult missingResult = RunBash(bash, script, missing);
+            var missingResult = RunBash(bash, script, missing);
             Assert.NotEqual(0, missingResult.ExitCode);
 
             string near = WriteLicense(temp, "near.lic", DateTime.UtcNow.AddDays(30));
-            ProcessResult nearResult = RunBash(bash, script, near);
+            var nearResult = RunBash(bash, script, near);
             Assert.Equal(0, nearResult.ExitCode);
             Assert.Contains("warning", nearResult.StdOut, StringComparison.OrdinalIgnoreCase);
 
             string far = WriteLicense(temp, "far.lic", DateTime.UtcNow.AddDays(400));
-            ProcessResult farResult = RunBash(bash, script, far);
+            var farResult = RunBash(bash, script, far);
             Assert.Equal(0, farResult.ExitCode);
             Assert.Contains("valid until", farResult.StdOut, StringComparison.OrdinalIgnoreCase);
 
-            ProcessResult current = RunBash(bash, script, Path.Combine(RepoRoot, "sixlabors.lic"));
+            var current = RunBash(bash, script, Path.Combine(RepoRoot, "sixlabors.lic"));
             Assert.Equal(0, current.ExitCode);
         }
         finally
@@ -401,21 +402,21 @@ public sealed class PackagingStaticTests
         string script = Path.Combine(RepoRoot, "scripts", "verify-release-tag.sh");
         Assert.True(File.Exists(script), "scripts/verify-release-tag.sh must exist.");
 
-        ProcessResult ok = RunBash(bash, script, "v5.1.0");
+        var ok = RunBash(bash, script, "v5.1.1");
         Assert.Equal(0, ok.ExitCode);
 
-        ProcessResult mismatch = RunBash(bash, script, "v5.1.1");
+        var mismatch = RunBash(bash, script, "v5.1.2");
         Assert.NotEqual(0, mismatch.ExitCode);
         Assert.Contains("does not match", mismatch.StdErr, StringComparison.OrdinalIgnoreCase);
 
-        ProcessResult badPrefix = RunBash(bash, script, "5.1.0");
+        var badPrefix = RunBash(bash, script, "5.1.1");
         Assert.NotEqual(0, badPrefix.ExitCode);
     }
 
     private static string WriteLicense(string directory, string fileName, DateTime? expiryUtc, string? rawContent = null)
     {
         string path = Path.Combine(directory, fileName);
-        string content = rawContent ?? "Id=test;Kind=Community;ExpiryDateUtc=" + expiryUtc!.Value.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ") + ";Key=test";
+        string content = rawContent ?? ("Id=test;Kind=Community;ExpiryDateUtc=" + expiryUtc!.Value.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ") + ";Key=test");
         File.WriteAllText(path, content);
         return path;
     }
@@ -437,7 +438,7 @@ public sealed class PackagingStaticTests
     private static ProcessResult RunBash(string bash, string script, params string[] arguments)
     {
         // Git Bash on Windows accepts forward-slash drive paths in arguments; normalise them explicitly.
-        string Normalize(string value)
+        static string Normalize(string value)
             => OperatingSystem.IsWindows() ? value.Replace('\\', '/') : value;
 
         ProcessStartInfo startInfo = new()
@@ -453,7 +454,7 @@ public sealed class PackagingStaticTests
         foreach (string argument in arguments)
             startInfo.ArgumentList.Add(Normalize(argument));
 
-        using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException("Failed to start bash.");
+        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Failed to start bash.");
         string standardOutput = process.StandardOutput.ReadToEnd();
         string standardError = process.StandardError.ReadToEnd();
         Assert.True(process.WaitForExit(60_000), "The shell script did not finish within 60 seconds.");

@@ -7,7 +7,7 @@ namespace RanaPdfTool.Services.Imaging;
 /// <summary>Reads JPEG dimensions, EXIF orientation and resolution from markers without decoding pixels.</summary>
 internal static class JpegHeaderReader
 {
-    private const double FallbackDpi = 72d;
+    private const double FALLBACK_DPI = 72d;
 
     public static ImageMetadata Read(Stream stream)
     {
@@ -30,18 +30,25 @@ internal static class JpegHeaderReader
         while (true)
         {
             int prefix = stream.ReadByte();
-            if (prefix < 0) break;
+            if (prefix < 0)
+                break;
             if (prefix != 0xFF)
                 throw new InvalidImageContentException("The JPEG image contains an invalid marker.");
 
             int marker = stream.ReadByte();
-            while (marker == 0xFF) marker = stream.ReadByte();
-            if (marker < 0) break;
-            if (marker == 0xD8) continue;
-            if (marker == 0xD9 || marker == 0xDA) break;
-            if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) continue;
+            while (marker == 0xFF)
+                marker = stream.ReadByte();
+            if (marker < 0)
+                break;
+            if (marker == 0xD8)
+                continue;
+            if (marker is 0xD9 or 0xDA)
+                break;
+            if (marker is 0x01 or (>= 0xD0 and <= 0xD7))
+                continue;
 
-            if (HeaderIo.ReadFully(stream, lengthBytes) < 2) break;
+            if (HeaderIo.ReadFully(stream, lengthBytes) < 2)
+                break;
             int segmentLength = (lengthBytes[0] << 8) | lengthBytes[1];
             if (segmentLength < 2)
                 throw new InvalidImageContentException("The JPEG image contains an invalid segment length.");
@@ -50,7 +57,8 @@ internal static class JpegHeaderReader
             if (marker == 0xE0)
             {
                 int toRead = Math.Min(payloadLength, 14);
-                if (HeaderIo.ReadFully(stream, app0[..toRead]) < toRead) break;
+                if (HeaderIo.ReadFully(stream, app0[..toRead]) < toRead)
+                    break;
                 HeaderIo.Skip(stream, payloadLength - toRead);
                 if (!hasJfif && toRead >= 14 && IsJfif(app0))
                 {
@@ -71,10 +79,11 @@ internal static class JpegHeaderReader
                 }
 
                 byte[] payload = new byte[payloadLength];
-                if (HeaderIo.ReadFully(stream, payload) < payloadLength) break;
+                if (HeaderIo.ReadFully(stream, payload) < payloadLength)
+                    break;
                 if (!hasExif && IsExif(payload))
                 {
-                    ExifInfo? info = ExifReader.Parse(payload.AsSpan(6, payloadLength - 6));
+                    var info = ExifReader.Parse(payload.AsSpan(6, payloadLength - 6));
                     if (info.HasValue)
                     {
                         hasExif = true;
@@ -88,7 +97,8 @@ internal static class JpegHeaderReader
 
             if (IsStartOfFrame(marker))
             {
-                if (payloadLength < 5 || HeaderIo.ReadFully(stream, sof) < 5) break;
+                if (payloadLength < 5 || HeaderIo.ReadFully(stream, sof) < 5)
+                    break;
                 height = (sof[1] << 8) | sof[2];
                 width = (sof[3] << 8) | sof[4];
                 HeaderIo.Skip(stream, payloadLength - 5);
@@ -115,11 +125,11 @@ internal static class JpegHeaderReader
                 2 => xDensity * 2.54d, // dots per centimetre
                 _ => null, // unit 0 is only an aspect ratio
             };
-            if (jfifDpi is { } value && value > 0 && double.IsFinite(value)) return value;
+            if (jfifDpi is { } value && value > 0 && double.IsFinite(value))
+                return value;
         }
 
-        if (exifDpi is { } fromExif && fromExif > 0 && double.IsFinite(fromExif)) return fromExif;
-        return FallbackDpi;
+        return exifDpi is { } fromExif && fromExif > 0 && double.IsFinite(fromExif) ? fromExif : FALLBACK_DPI;
     }
 
     private static bool IsJfif(ReadOnlySpan<byte> app0) =>
@@ -129,5 +139,5 @@ internal static class JpegHeaderReader
         payload[0] == (byte)'E' && payload[1] == (byte)'x' && payload[2] == (byte)'i' && payload[3] == (byte)'f' && payload[4] == 0 && payload[5] == 0;
 
     private static bool IsStartOfFrame(int marker) =>
-        marker is >= 0xC0 and <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
+        marker is >= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC;
 }

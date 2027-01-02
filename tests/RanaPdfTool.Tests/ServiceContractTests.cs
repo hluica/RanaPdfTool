@@ -34,10 +34,10 @@ public sealed class ServiceContractTests
         var scan = NodeHelper.BuildDirectoryTree(
             new DirectoryInfo(source),
             StringComparer.OrdinalIgnoreCase.WithNaturalSort());
-        using PrivateTempDirectory privateTemp = PrivateTempDirectory.Create();
+        using var privateTemp = PrivateTempDirectory.Create();
         string outputPdf = temp.Combine("out.pdf");
 
-        MergeResult result = await pdfService.MergeImagesToPdfAsync(
+        var result = await pdfService.MergeImagesToPdfAsync(
             scan.Root, outputPdf, privateTemp.Path,
             new MergeServiceOptions(false, false, 90, null, 1024));
 

@@ -1,8 +1,8 @@
 # RanaPdfTool 第三方依赖声明（Third-Party Notices）
 
-本文件适用于 **RanaPdfTool 5.1.0**。RanaPdfTool 自身按 AGPL-3.0-only 许可发布，见 [LICENSE.txt](LICENSE.txt)。
+本文件适用于 **RanaPdfTool 5.1.1**。RanaPdfTool 自身按 AGPL-3.0-only 许可发布，见 [LICENSE.txt](LICENSE.txt)。
 
-本文件列出发布包（`RanaPdfTool.5.1.0.nupkg`）中实际包含的每一个直接依赖与传递依赖及其许可证。
+本文件列出发布包（`RanaPdfTool.5.1.1.nupkg`）中实际包含的每一个直接依赖与传递依赖及其许可证。
 清单由 `dotnet list RanaPdfTool.csproj package --include-transitive` 在还原（`dotnet restore`）后的结果整理，同时与 `obj/project.assets.json` / `packages.lock.json` 核对。
 
 ## 随工具分发的依赖（直接与传递）
@@ -41,7 +41,7 @@
 
 ## 仅测试项目使用的依赖（不随工具分发）
 
-`tests/RanaPdfTool.Tests/RanaPdfTool.Tests.csproj` 仅用于仓库内的自动化测试，不会打包进 `RanaPdfTool.5.1.0.nupkg`，也不会随工具安装到用户机器上。
+`tests/RanaPdfTool.Tests/RanaPdfTool.Tests.csproj` 仅用于仓库内的自动化测试，不会打包进 `RanaPdfTool.5.1.1.nupkg`，也不会随工具安装到用户机器上。
 下表来自测试项目的 `dotnet list tests/RanaPdfTool.Tests/RanaPdfTool.Tests.csproj package --include-transitive` 结果（其中也包含上面已列出的项目运行时依赖，此处不再重复）。
 
 | 包 | 版本 | 依赖类型 | 许可证 | 许可证链接 |

@@ -40,7 +40,7 @@ public class ImageServiceTests
         byte[] bytes = CreateJpeg(40, 30, image => image.Metadata.ExifProfile = Exif(orientation));
         string path = temp.WriteFile("photo.jpg", bytes);
 
-        ImageMetadata metadata = _service.InspectImage(path);
+        var metadata = _service.InspectImage(path);
 
         Assert.Equal(40, metadata.PixelWidth);
         Assert.Equal(30, metadata.PixelHeight);
@@ -67,7 +67,7 @@ public class ImageServiceTests
         byte[] bytes = CreateRgbaPng(40, 30, image => image.Metadata.ExifProfile = Exif(orientation));
         string path = temp.WriteFile("photo.png", bytes);
 
-        ImageMetadata metadata = _service.InspectImage(path);
+        var metadata = _service.InspectImage(path);
 
         Assert.Equal(40, metadata.PixelWidth);
         Assert.Equal(30, metadata.PixelHeight);
@@ -116,7 +116,7 @@ public class ImageServiceTests
         byte[] pngHeaderOnly = png[..idat];
         string pngPath = temp.WriteFile("header-only.png", pngHeaderOnly);
 
-        ImageMetadata pngMetadata = _service.InspectImage(pngPath);
+        var pngMetadata = _service.InspectImage(pngPath);
         Assert.Equal(40, pngMetadata.PixelWidth);
         Assert.Equal(30, pngMetadata.PixelHeight);
         Assert.Equal(6, pngMetadata.Orientation);
@@ -132,7 +132,7 @@ public class ImageServiceTests
         byte[] jpegHeaderOnly = jpeg[..sos];
         string jpegPath = temp.WriteFile("header-only.jpg", jpegHeaderOnly);
 
-        ImageMetadata jpegMetadata = _service.InspectImage(jpegPath);
+        var jpegMetadata = _service.InspectImage(jpegPath);
         Assert.Equal(40, jpegMetadata.PixelWidth);
         Assert.Equal(30, jpegMetadata.PixelHeight);
         Assert.Equal(6, jpegMetadata.Orientation);
@@ -150,12 +150,9 @@ public class ImageServiceTests
             SetMetadataResolution(image, 300, 300, PixelResolutionUnit.PixelsPerInch);
             image.Metadata.ExifProfile = Exif(6);
         }));
-        string mismatched = temp.WriteFile("jfif-mismatch.jpg", CreateJpeg(400, 300, image =>
-        {
-            SetMetadataResolution(image, 300, 150, PixelResolutionUnit.PixelsPerInch);
-        }));
+        string mismatched = temp.WriteFile("jfif-mismatch.jpg", CreateJpeg(400, 300, image => SetMetadataResolution(image, 300, 150, PixelResolutionUnit.PixelsPerInch)));
 
-        ImageMetadata first = _service.InspectImage(square);
+        var first = _service.InspectImage(square);
         AssertDpi(300, first.Dpi);
         Assert.Equal(400, first.PixelWidth);
         Assert.Equal(300, first.PixelHeight);
@@ -180,7 +177,7 @@ public class ImageServiceTests
         bytes = StripJpegApp0(bytes);
         string path = temp.WriteFile("exif300.jpg", bytes);
 
-        ImageMetadata metadata = _service.InspectImage(path);
+        var metadata = _service.InspectImage(path);
 
         AssertDpi(300, metadata.Dpi);
         Assert.Equal(6, metadata.Orientation);
@@ -243,7 +240,7 @@ public class ImageServiceTests
         string square = temp.WriteFile("phys300.png", ReplacePngChunk(png, "pHYs", PhysData(11811, 11811, 1)));
         string mismatched = temp.WriteFile("phys-mismatch.png", ReplacePngChunk(png, "pHYs", PhysData(11811, 5905, 1)));
 
-        ImageMetadata metadata = _service.InspectImage(square);
+        var metadata = _service.InspectImage(square);
         AssertDpi(11811 * 0.0254, metadata.Dpi, 1e-9);
         Assert.Equal(400, metadata.PixelWidth);
         Assert.Equal(300, metadata.PixelHeight);
@@ -277,7 +274,7 @@ public class ImageServiceTests
         string rgba = temp.WriteFile("rgba.png", CreateRgbaPng(20, 10));
         string rgb = temp.WriteFile("rgb.png", CreateRgbPng(20, 10, new Rgb24(10, 20, 30)));
         string rgbWithTrns = temp.WriteFile("rgb-trns.png",
-            ReplacePngChunk(CreateRgbPng(20, 10, new Rgb24(10, 20, 30)), "tRNS", new byte[] { 0, 10, 0, 20, 0, 30 }));
+            ReplacePngChunk(CreateRgbPng(20, 10, new Rgb24(10, 20, 30)), "tRNS", [0, 10, 0, 20, 0, 30]));
         string jpeg = temp.WriteFile("photo.jpg", CreateJpeg(20, 10));
 
         Assert.True(_service.InspectImage(rgba).HasAlphaMask);
@@ -314,8 +311,8 @@ public class ImageServiceTests
         Assert.Equal("png", _service.DetectFormatExtension(CreateRgbaPng(16, 12)));
         Assert.Equal("gif", _service.DetectFormatExtension(gifStream.ToArray()));
         Assert.Equal("bmp", _service.DetectFormatExtension(bmpStream.ToArray()));
-        Assert.Null(_service.DetectFormatExtension(Array.Empty<byte>()));
-        Assert.Null(_service.DetectFormatExtension(new byte[] { 1, 2, 3, 4, 5, 6 }));
+        Assert.Null(_service.DetectFormatExtension([]));
+        Assert.Null(_service.DetectFormatExtension([1, 2, 3, 4, 5, 6]));
         Assert.Null(_service.DetectFormatExtension(Encoding.ASCII.GetBytes("not an image at all")));
     }
 
@@ -330,7 +327,7 @@ public class ImageServiceTests
             {
                 double normalizedAlpha = alpha / 255.0;
                 int expected = (int)Math.Round(
-                    normalizedAlpha * color + (1 - normalizedAlpha) * 255.0,
+                    (normalizedAlpha * color) + ((1 - normalizedAlpha) * 255.0),
                     MidpointRounding.AwayFromZero);
                 Assert.Equal(expected, AlphaCompositor.BlendChannel((byte)color, (byte)alpha));
             }
@@ -366,9 +363,9 @@ public class ImageServiceTests
     public void ConvertPngToJpeg_AppliesExifOrientation_ForEveryDirection(ushort orientation)
     {
         using var temp = new TempDirectory();
-        const int width = 96;
-        const int height = 64;
-        byte[] png = CreateRgbaPng(width, height, image =>
+        const int WIDTH = 96;
+        const int HEIGHT = 64;
+        byte[] png = CreateRgbaPng(WIDTH, HEIGHT, image =>
         {
             PaintQuadrants(image);
             image.Metadata.ExifProfile = Exif(orientation);
@@ -380,9 +377,9 @@ public class ImageServiceTests
         byte[] jpegBytes = output.ToArray();
 
         Assert.Equal("jpg", _service.DetectFormatExtension(jpegBytes));
-        using Image<Rgba32> decoded = Image.Load<Rgba32>(jpegBytes);
-        Assert.Equal(orientation >= 5 ? height : width, decoded.Width);
-        Assert.Equal(orientation >= 5 ? width : height, decoded.Height);
+        using var decoded = Image.Load<Rgba32>(jpegBytes);
+        Assert.Equal(orientation >= 5 ? HEIGHT : WIDTH, decoded.Width);
+        Assert.Equal(orientation >= 5 ? WIDTH : HEIGHT, decoded.Height);
 
         (int X, int Y, Rgba32 Color)[] samples =
         [
@@ -391,9 +388,9 @@ public class ImageServiceTests
             (24, 48, new Rgba32(0, 0, 255, 255)),
             (72, 48, new Rgba32(255, 255, 0, 255)),
         ];
-        foreach ((int sourceX, int sourceY, Rgba32 expected) in samples)
+        foreach ((int sourceX, int sourceY, var expected) in samples)
         {
-            (int destX, int destY) = MapSourceToDisplay(orientation, width, height, sourceX, sourceY);
+            (int destX, int destY) = MapSourceToDisplay(orientation, WIDTH, HEIGHT, sourceX, sourceY);
             AssertPixelClose(expected, decoded[destX, destY], tolerance: 12);
         }
 
@@ -411,7 +408,7 @@ public class ImageServiceTests
         byte[] jpegBytes = output.ToArray();
 
         Assert.Equal("jpg", _service.DetectFormatExtension(jpegBytes));
-        using Image<Rgba32> decoded = Image.Load<Rgba32>(jpegBytes);
+        using var decoded = Image.Load<Rgba32>(jpegBytes);
         Assert.Equal(96, decoded.Width);
         Assert.Equal(32, decoded.Height);
         AssertPixelClose(new Rgba32(255, 255, 255, 255), decoded[16, 16], tolerance: 2);
@@ -429,7 +426,7 @@ public class ImageServiceTests
         using var output = new MemoryStream();
         _service.ConvertPngToJpeg(sourcePath, output, 90);
 
-        using Image<Rgba32> decoded = Image.Load<Rgba32>(output.ToArray());
+        using var decoded = Image.Load<Rgba32>(output.ToArray());
         Assert.Equal(64, decoded.Width);
         Assert.Equal(96, decoded.Height);
         AssertOrientationCleared(decoded);
@@ -441,10 +438,10 @@ public class ImageServiceTests
         using var temp = new TempDirectory();
         string sourcePath = temp.WriteFile("plain.png", CreateRgbaPng(8, 8));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => _service.ConvertPngToJpeg(sourcePath, Stream.Null, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => _service.ConvertPngToJpeg(sourcePath, Stream.Null, 101));
-        Assert.Throws<ArgumentOutOfRangeException>(() => _service.SaveBytesAsJpeg(File.ReadAllBytes(sourcePath), Stream.Null, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => _service.SaveBytesAsJpeg(File.ReadAllBytes(sourcePath), Stream.Null, 101));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => _service.ConvertPngToJpeg(sourcePath, Stream.Null, 0));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => _service.ConvertPngToJpeg(sourcePath, Stream.Null, 101));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => _service.SaveBytesAsJpeg(File.ReadAllBytes(sourcePath), Stream.Null, 0));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => _service.SaveBytesAsJpeg(File.ReadAllBytes(sourcePath), Stream.Null, 101));
     }
 
     // ---------------------------------------------------------------- SaveBytesAsJpeg
@@ -457,7 +454,7 @@ public class ImageServiceTests
         byte[] jpegBytes = output.ToArray();
 
         Assert.Equal("jpg", _service.DetectFormatExtension(jpegBytes));
-        using Image<Rgba32> decoded = Image.Load<Rgba32>(jpegBytes);
+        using var decoded = Image.Load<Rgba32>(jpegBytes);
         Assert.Equal(96, decoded.Width);
         Assert.Equal(32, decoded.Height);
         AssertPixelClose(new Rgba32(255, 255, 255, 255), decoded[16, 16], tolerance: 2);
@@ -475,7 +472,7 @@ public class ImageServiceTests
         byte[] jpegBytes = output.ToArray();
 
         Assert.Equal("jpg", _service.DetectFormatExtension(jpegBytes));
-        using Image<Rgba32> decoded = Image.Load<Rgba32>(jpegBytes);
+        using var decoded = Image.Load<Rgba32>(jpegBytes);
         Assert.Equal(40, decoded.Width);
         Assert.Equal(30, decoded.Height);
     }
@@ -491,7 +488,7 @@ public class ImageServiceTests
 
         using var output = new MemoryStream();
         _service.SaveBytesAsJpeg(png, output, 100);
-        using Image<Rgba32> decoded = Image.Load<Rgba32>(output.ToArray());
+        using var decoded = Image.Load<Rgba32>(output.ToArray());
 
         Assert.Equal(96, decoded.Width);
         Assert.Equal(64, decoded.Height);
@@ -501,10 +498,7 @@ public class ImageServiceTests
 
     // ---------------------------------------------------------------- helpers: assertions
 
-    private static void AssertDpi(double expected, double actual, double tolerance = 1e-9)
-    {
-        Assert.InRange(actual, expected - tolerance, expected + tolerance);
-    }
+    private static void AssertDpi(double expected, double actual, double tolerance = 1e-9) => Assert.InRange(actual, expected - tolerance, expected + tolerance);
 
     private static void AssertPixelClose(Rgba32 expected, Rgba32 actual, int tolerance)
     {
@@ -516,7 +510,7 @@ public class ImageServiceTests
 
     private static void AssertOrientationCleared(Image image)
     {
-        ExifProfile? profile = image.Metadata.ExifProfile;
+        var profile = image.Metadata.ExifProfile;
         if (profile is not null && profile.TryGetValue(ExifTag.Orientation, out var value))
         {
             Assert.Equal((ushort)1, Convert.ToUInt16(value?.GetValue()));
@@ -554,7 +548,7 @@ public class ImageServiceTests
 
     private static void ConfigureExifResolution(Image image, uint x, uint y, ushort unit)
     {
-        ExifProfile profile = image.Metadata.ExifProfile ?? new ExifProfile();
+        var profile = image.Metadata.ExifProfile ?? new ExifProfile();
         profile.SetValue(ExifTag.XResolution, new Rational(x));
         profile.SetValue(ExifTag.YResolution, new Rational(y));
         profile.SetValue(ExifTag.ResolutionUnit, unit);
@@ -581,28 +575,25 @@ public class ImageServiceTests
         return stream.ToArray();
     }
 
-    private static byte[] CreateAlphaStripePng(int width = 96, int height = 32)
-    {
-        return CreateRgbaPng(width, height, image =>
-        {
-            int third = width / 3;
-            image.ProcessPixelRows(accessor =>
-            {
-                for (int y = 0; y < accessor.Height; y++)
-                {
-                    Span<Rgba32> row = accessor.GetRowSpan(y);
-                    for (int x = 0; x < row.Length; x++)
-                    {
-                        row[x] = x < third
-                            ? new Rgba32(200, 10, 30, 0)
-                            : x < third * 2
-                                ? new Rgba32(10, 20, 200, 128)
-                                : new Rgba32(30, 200, 20, 255);
-                    }
-                }
-            });
-        });
-    }
+    private static byte[] CreateAlphaStripePng(int width = 96, int height = 32) => CreateRgbaPng(width, height, image =>
+                                                                                        {
+                                                                                            int third = width / 3;
+                                                                                            image.ProcessPixelRows(accessor =>
+                                                                                            {
+                                                                                                for (int y = 0; y < accessor.Height; y++)
+                                                                                                {
+                                                                                                    var row = accessor.GetRowSpan(y);
+                                                                                                    for (int x = 0; x < row.Length; x++)
+                                                                                                    {
+                                                                                                        row[x] = x < third
+                                                                                                            ? new Rgba32(200, 10, 30, 0)
+                                                                                                            : x < third * 2
+                                                                                                                ? new Rgba32(10, 20, 200, 128)
+                                                                                                                : new Rgba32(30, 200, 20, 255);
+                                                                                                    }
+                                                                                                }
+                                                                                            });
+                                                                                        });
 
     private static byte[] CreateRgbPng(int width, int height, Rgb24 color)
     {
@@ -620,7 +611,7 @@ public class ImageServiceTests
         {
             for (int y = 0; y < accessor.Height; y++)
             {
-                Span<Rgba32> row = accessor.GetRowSpan(y);
+                var row = accessor.GetRowSpan(y);
                 for (int x = 0; x < row.Length; x++)
                 {
                     row[x] = x < halfWidth
@@ -635,7 +626,8 @@ public class ImageServiceTests
 
     private static byte[] StripJpegApp0(byte[] jpeg)
     {
-        if (jpeg.Length < 6 || jpeg[2] != 0xFF || jpeg[3] != 0xE0) return jpeg;
+        if (jpeg.Length < 6 || jpeg[2] != 0xFF || jpeg[3] != 0xE0)
+            return jpeg;
         int segmentLength = (jpeg[4] << 8) | jpeg[5];
         int total = 2 + segmentLength;
         byte[] result = new byte[jpeg.Length - total];
@@ -663,7 +655,8 @@ public class ImageServiceTests
     {
         for (int i = 2; i < jpeg.Length - 1; i++)
         {
-            if (jpeg[i] == 0xFF && jpeg[i + 1] == marker) return i;
+            if (jpeg[i] == 0xFF && jpeg[i + 1] == marker)
+                return i;
         }
 
         return -1;
@@ -687,7 +680,8 @@ public class ImageServiceTests
         {
             int length = (int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset, 4));
             string type = Encoding.ASCII.GetString(png, offset + 4, 4);
-            if (type == chunkType) return offset;
+            if (type == chunkType)
+                return offset;
             offset += 12 + length;
         }
 
@@ -699,7 +693,8 @@ public class ImageServiceTests
         while (true)
         {
             int offset = FindPngChunkOffset(png, chunkType);
-            if (offset < 0) return png;
+            if (offset < 0)
+                return png;
             int length = (int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset, 4));
             int total = 12 + length;
             byte[] result = new byte[png.Length - total];
@@ -713,7 +708,8 @@ public class ImageServiceTests
     {
         byte[] without = RemovePngChunk(png, chunkType);
         int insertAt = FindPngChunkOffset(without, "IDAT");
-        if (insertAt < 0) insertAt = without.Length;
+        if (insertAt < 0)
+            insertAt = without.Length;
         byte[] chunk = BuildPngChunk(chunkType, data);
         byte[] result = new byte[without.Length + chunk.Length];
         Array.Copy(without, 0, result, 0, insertAt);
@@ -726,7 +722,7 @@ public class ImageServiceTests
     {
         byte[] result = new byte[12 + data.Length];
         BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(0, 4), (uint)data.Length);
-        Encoding.ASCII.GetBytes(chunkType, result.AsSpan(4, 4));
+        _ = Encoding.ASCII.GetBytes(chunkType, result.AsSpan(4, 4));
         data.CopyTo(result, 8);
         uint crc = ComputeCrc32(result.AsSpan(4, 8 + data.Length));
         BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(8 + data.Length, 4), crc);
@@ -755,7 +751,7 @@ public class ImageServiceTests
         public TempDirectory()
         {
             Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RanaPdfTool.Tests", Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(Path);
+            _ = Directory.CreateDirectory(Path);
         }
 
         public string Path { get; }
@@ -771,7 +767,8 @@ public class ImageServiceTests
         {
             try
             {
-                if (Directory.Exists(Path)) Directory.Delete(Path, recursive: true);
+                if (Directory.Exists(Path))
+                    Directory.Delete(Path, recursive: true);
             }
             catch
             {

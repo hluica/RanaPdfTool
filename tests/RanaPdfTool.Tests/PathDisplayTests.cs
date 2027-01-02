@@ -26,7 +26,7 @@ public sealed class PathDisplayTests
         string path = temp.Combine(fileName);
 
         string markup = MarkupHelper.FileLinkMarkup(path, fileName + "\u001b\n");
-        Match match = Regex.Match(markup, @"^\[link=([^\]]+)\](.*)\[/\]$");
+        var match = Regex.Match(markup, @"^\[link=([^\]]+)\](.*)\[/\]$");
         Assert.True(match.Success);
         var uri = new Uri(match.Groups[1].Value);
         Assert.Equal(path, uri.LocalPath);

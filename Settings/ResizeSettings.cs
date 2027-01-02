@@ -27,12 +27,9 @@ public sealed class ResizeSettings : CommonCommandSettings
     [Description("User or owner password for an encrypted PDF. The tool does not enforce PDF permission bits.")]
     public string? Password { get; set; }
 
-    public override ValidationResult Validate()
-    {
-        if (string.IsNullOrWhiteSpace(FilePath))
-            return ValidationResult.Error("Option '--file' is required.");
-
-        return FirstError(
+    public override ValidationResult Validate() => string.IsNullOrWhiteSpace(FilePath)
+            ? ValidationResult.Error("Option '--file' is required.")
+            : FirstError(
             base.Validate(),
             Overwrite && OnConflict is not null
                 ? ValidationResult.Error("The '--overwrite' option cannot be used with '--on-conflict'.")
@@ -40,5 +37,4 @@ public sealed class ResizeSettings : CommonCommandSettings
             SettingsValidation.ValidateSuffix(Suffix),
             Password is { Length: 0 } ? ValidationResult.Error("Password must not be empty.") : ValidationResult.Success(),
             SettingsValidation.ValidateConflict(OnConflict));
-    }
 }

@@ -14,7 +14,7 @@ namespace RanaPdfTool.Services;
 /// <summary>Writes prepared images into deterministic PDF pages and directory bookmarks.</summary>
 public sealed class PdfBookComposer(ICommandOutput output)
 {
-    private const double TargetPageWidth = 595.276;
+    private const double TARGET_PAGE_WIDTH = 595.276;
     private readonly ICommandOutput _output = output;
 
     public MergeResult Compose(
@@ -45,18 +45,18 @@ public sealed class PdfBookComposer(ICommandOutput output)
         {
             using var writer = new PdfWriter(outputPdfPath);
             using var pdfDocument = new PdfDocument(writer);
-            PdfOutline rootOutline = pdfDocument.GetOutlines(false);
+            var rootOutline = pdfDocument.GetOutlines(false);
 
             PdfPage? ProcessNode(DirectoryNode node, PdfOutline parentOutline, bool isRoot)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                PdfOutline? outline = isRoot ? null : parentOutline.AddOutline(node.Name);
+                var outline = isRoot ? null : parentOutline.AddOutline(node.Name);
                 PdfPage? firstPage = null;
 
                 foreach (string sourcePath in node.Files)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    PreparedImage? prepared = bySource.GetValueOrDefault(sourcePath);
+                    var prepared = bySource.GetValueOrDefault(sourcePath);
                     if (prepared == null)
                         continue;
 
@@ -83,7 +83,7 @@ public sealed class PdfBookComposer(ICommandOutput output)
                         {
                             try
                             {
-                                pdfDocument.RemovePage(page);
+                                _ = pdfDocument.RemovePage(page);
                             }
                             catch
                             {
@@ -101,9 +101,9 @@ public sealed class PdfBookComposer(ICommandOutput output)
                     }
                 }
 
-                foreach (DirectoryNode child in node.Children)
+                foreach (var child in node.Children)
                 {
-                    PdfPage? childFirst = ProcessNode(child, outline ?? parentOutline, isRoot: false);
+                    var childFirst = ProcessNode(child, outline ?? parentOutline, isRoot: false);
                     firstPage ??= childFirst;
                 }
 
@@ -151,35 +151,35 @@ public sealed class PdfBookComposer(ICommandOutput output)
         if (!double.IsFinite(dpi) || dpi <= 0)
             dpi = 72;
 
-        double pageWidth = options.Resize ? TargetPageWidth : displayWidth * 72.0 / dpi;
+        double pageWidth = options.Resize ? TARGET_PAGE_WIDTH : displayWidth * 72.0 / dpi;
         double pageHeight = options.Resize
-            ? TargetPageWidth * displayHeight / displayWidth
+            ? TARGET_PAGE_WIDTH * displayHeight / displayWidth
             : displayHeight * 72.0 / dpi;
         if (!(pageWidth > 0 && pageHeight > 0) || !double.IsFinite(pageWidth) || !double.IsFinite(pageHeight))
             throw new OperationException("Image produces an invalid page size.");
 
-        ImageData imageData = ImageDataFactory.Create(prepared.ImagePath);
+        var imageData = ImageDataFactory.Create(prepared.ImagePath);
         float rawWidth = imageData.GetWidth();
         float rawHeight = imageData.GetHeight();
         int orientation = prepared.ConvertedToJpeg ? 1 : prepared.PlacementOrientation;
-        (double a, double b, double c, double d, double e, double f, double orientedWidth, double orientedHeight) =
+        (double a, double b, double c, double d, double e, double f, double orientedWidth, _) =
             OrientationMatrix(orientation, rawWidth, rawHeight);
 
-        PdfPage page = pdfDocument.AddNewPage(new PageSize((float)pageWidth, (float)pageHeight));
+        var page = pdfDocument.AddNewPage(new PageSize((float)pageWidth, (float)pageHeight));
         var canvas = new PdfCanvas(page);
         double scale = pageWidth / orientedWidth;
         try
         {
-            canvas.SaveState();
-            canvas.ConcatMatrix(scale, 0, 0, scale, 0, 0);
-            canvas.ConcatMatrix(a, b, c, d, e, f);
-            canvas.AddImageFittedIntoRectangle(imageData, new Rectangle(0, 0, rawWidth, rawHeight), false);
-            canvas.RestoreState();
+            _ = canvas.SaveState();
+            _ = canvas.ConcatMatrix(scale, 0, 0, scale, 0, 0);
+            _ = canvas.ConcatMatrix(a, b, c, d, e, f);
+            _ = canvas.AddImageFittedIntoRectangle(imageData, new Rectangle(0, 0, rawWidth, rawHeight), false);
+            _ = canvas.RestoreState();
         }
         catch
         {
             if (pdfDocument.GetNumberOfPages() > 0)
-                pdfDocument.RemovePage(page);
+                _ = pdfDocument.RemovePage(page);
             throw;
         }
 
@@ -189,16 +189,16 @@ public sealed class PdfBookComposer(ICommandOutput output)
     private static (double a, double b, double c, double d, double e, double f, double width, double height)
         OrientationMatrix(int orientation, double width, double height)
     => orientation switch
-        {
-            2 => (-1, 0, 0, 1, width, 0, width, height),
-            3 => (-1, 0, 0, -1, width, height, width, height),
-            4 => (1, 0, 0, -1, 0, height, width, height),
-            5 => (0, 1, 1, 0, 0, 0, height, width),
-            6 => (0, -1, 1, 0, 0, width, height, width),
-            7 => (0, -1, -1, 0, height, width, height, width),
-            8 => (0, 1, -1, 0, height, 0, height, width),
-            _ => (1, 0, 0, 1, 0, 0, width, height)
-        };
+    {
+        2 => (-1, 0, 0, 1, width, 0, width, height),
+        3 => (-1, 0, 0, -1, width, height, width, height),
+        4 => (1, 0, 0, -1, 0, height, width, height),
+        5 => (0, 1, 1, 0, 0, 0, height, width),
+        6 => (0, -1, 1, 0, 0, width, height, width),
+        7 => (0, -1, -1, 0, height, width, height, width),
+        8 => (0, 1, -1, 0, height, 0, height, width),
+        _ => (1, 0, 0, 1, 0, 0, width, height)
+    };
 
     private static void TryDelete(string path)
     {

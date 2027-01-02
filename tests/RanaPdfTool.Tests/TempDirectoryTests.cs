@@ -7,9 +7,9 @@ public sealed class TempDirectoryTests
     [Fact]
     public void PrivateTempDirectory_IsUserOnly_AndCleansUp()
     {
-        PrivateTempDirectory directory = PrivateTempDirectory.Create();
+        var directory = PrivateTempDirectory.Create();
         string filePath = directory.GetFilePath("probe.bin");
-        using (FileStream stream = PrivateFiles.CreateNew(filePath))
+        using (var stream = PrivateFiles.CreateNew(filePath))
             stream.WriteByte(1);
 
         if (!OperatingSystem.IsWindows())

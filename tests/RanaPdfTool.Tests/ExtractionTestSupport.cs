@@ -13,7 +13,7 @@ namespace RanaPdfTool.Tests;
 /// <summary>Runtime PDF/image fixtures for the extractor tests (no committed binaries).</summary>
 internal static class ExtractionTestSupport
 {
-    public const int JpegTolerance = 3;
+    public const int JPEG_TOLERANCE = 3;
 
     public static byte[] CreateJpegBytes(int width, int height, Func<int, int, Rgb24> pixel, int quality = 100)
     {
@@ -41,19 +41,19 @@ internal static class ExtractionTestSupport
         Action<PdfStream>? afterData = null)
     {
         var stream = new PdfStream();
-        stream.Put(PdfName.Type, PdfName.XObject);
-        stream.Put(PdfName.Subtype, PdfName.Image);
-        stream.Put(PdfName.Width, new PdfNumber(width));
-        stream.Put(PdfName.Height, new PdfNumber(height));
-        stream.Put(PdfName.ColorSpace, colorSpace);
-        stream.Put(PdfName.BitsPerComponent, new PdfNumber(bitsPerComponent));
+        _ = stream.Put(PdfName.Type, PdfName.XObject);
+        _ = stream.Put(PdfName.Subtype, PdfName.Image);
+        _ = stream.Put(PdfName.Width, new PdfNumber(width));
+        _ = stream.Put(PdfName.Height, new PdfNumber(height));
+        _ = stream.Put(PdfName.ColorSpace, colorSpace);
+        _ = stream.Put(PdfName.BitsPerComponent, new PdfNumber(bitsPerComponent));
         if (decode != null)
-            stream.Put(PdfName.Decode, new PdfArray(decode));
+            _ = stream.Put(PdfName.Decode, new PdfArray(decode));
         stream.SetData(samples, compress);
         if (compress)
             stream.SetCompressionLevel(9);
         afterData?.Invoke(stream);
-        stream.MakeIndirect(document);
+        _ = stream.MakeIndirect(document);
         return stream;
     }
 
@@ -70,8 +70,8 @@ internal static class ExtractionTestSupport
         bool compress = true,
         Action<PdfStream>? afterData = null)
     {
-        PdfStream stream = CreateImageStream(document, samples, colorSpace, width, height, bitsPerComponent, decode, compress, afterData);
-        XObjects(page).Put(new PdfName(name), stream.GetIndirectReference());
+        var stream = CreateImageStream(document, samples, colorSpace, width, height, bitsPerComponent, decode, compress, afterData);
+        _ = XObjects(page).Put(new PdfName(name), stream.GetIndirectReference());
         return stream;
     }
 
@@ -83,17 +83,17 @@ internal static class ExtractionTestSupport
         double[]? decode = null)
     {
         var stream = new PdfStream();
-        stream.Put(PdfName.Type, PdfName.XObject);
-        stream.Put(PdfName.Subtype, PdfName.Image);
-        stream.Put(PdfName.Width, new PdfNumber(width));
-        stream.Put(PdfName.Height, new PdfNumber(height));
-        stream.Put(PdfName.ImageMask, new PdfBoolean(true));
-        stream.Put(PdfName.BitsPerComponent, new PdfNumber(1));
+        _ = stream.Put(PdfName.Type, PdfName.XObject);
+        _ = stream.Put(PdfName.Subtype, PdfName.Image);
+        _ = stream.Put(PdfName.Width, new PdfNumber(width));
+        _ = stream.Put(PdfName.Height, new PdfNumber(height));
+        _ = stream.Put(PdfName.ImageMask, new PdfBoolean(true));
+        _ = stream.Put(PdfName.BitsPerComponent, new PdfNumber(1));
         if (decode != null)
-            stream.Put(PdfName.Decode, new PdfArray(decode));
+            _ = stream.Put(PdfName.Decode, new PdfArray(decode));
         stream.SetData(samples);
         stream.SetCompressionLevel(9);
-        stream.MakeIndirect(document);
+        _ = stream.MakeIndirect(document);
         return stream;
     }
 
@@ -101,18 +101,18 @@ internal static class ExtractionTestSupport
     {
         _ = document;
         var image = new PdfImageXObject(ImageDataFactory.CreateJpeg(jpegBytes));
-        PdfName name = page.GetResources().AddImage(image);
+        var name = page.GetResources().AddImage(image);
         return name.ToString().TrimStart('/');
     }
 
     public static PdfDictionary XObjects(PdfPage page)
     {
-        PdfDictionary resources = page.GetResources().GetPdfObject();
-        PdfDictionary? xobjects = resources.GetAsDictionary(PdfName.XObject);
+        var resources = page.GetResources().GetPdfObject();
+        var xobjects = resources.GetAsDictionary(PdfName.XObject);
         if (xobjects == null)
         {
             xobjects = new PdfDictionary();
-            resources.Put(PdfName.XObject, xobjects);
+            _ = resources.Put(PdfName.XObject, xobjects);
         }
 
         return xobjects;
@@ -123,7 +123,7 @@ internal static class ExtractionTestSupport
 
     public static void SetContent(PdfPage page, byte[] content)
     {
-        PdfStream stream = page.GetContentStreamCount() > 0
+        var stream = page.GetContentStreamCount() > 0
             ? page.GetLastContentStream()
             : page.NewContentStreamBefore();
         stream.SetData(content, false);
@@ -148,18 +148,18 @@ internal static class ExtractionTestSupport
     {
         var resourceDictionary = new PdfDictionary();
         var xobjectDictionary = new PdfDictionary();
-        foreach ((string imageName, PdfStream imageStream) in images)
-            xobjectDictionary.Put(new PdfName(imageName), imageStream.GetIndirectReference());
-        resourceDictionary.Put(PdfName.XObject, xobjectDictionary);
+        foreach ((string imageName, var imageStream) in images)
+            _ = xobjectDictionary.Put(new PdfName(imageName), imageStream.GetIndirectReference());
+        _ = resourceDictionary.Put(PdfName.XObject, xobjectDictionary);
 
         var form = new PdfStream();
-        form.Put(PdfName.Type, PdfName.XObject);
-        form.Put(PdfName.Subtype, PdfName.Form);
-        form.Put(PdfName.BBox, new PdfArray(new double[] { 0, 0, 100, 100 }));
-        form.Put(PdfName.Resources, resourceDictionary);
+        _ = form.Put(PdfName.Type, PdfName.XObject);
+        _ = form.Put(PdfName.Subtype, PdfName.Form);
+        _ = form.Put(PdfName.BBox, new PdfArray(new double[] { 0, 0, 100, 100 }));
+        _ = form.Put(PdfName.Resources, resourceDictionary);
         form.SetData(content, false);
-        form.MakeIndirect(document);
-        XObjects(page).Put(new PdfName(name), form.GetIndirectReference());
+        _ = form.MakeIndirect(document);
+        _ = XObjects(page).Put(new PdfName(name), form.GetIndirectReference());
         return form;
     }
 
@@ -218,7 +218,7 @@ internal static class ExtractionTestSupport
 
     public static Rgba32 ReadPixel(string path, int x, int y)
     {
-        using Image<Rgba32> image = Image.Load<Rgba32>(path);
+        using var image = Image.Load<Rgba32>(path);
         return image[x, y];
     }
 
@@ -229,13 +229,13 @@ internal static class ExtractionTestSupport
         static byte Blend(byte color, int a)
         {
             double normalized = a / 255.0;
-            return (byte)Math.Clamp((int)Math.Round(normalized * color + (1 - normalized) * 255, MidpointRounding.AwayFromZero), 0, 255);
+            return (byte)Math.Clamp((int)Math.Round((normalized * color) + ((1 - normalized) * 255), MidpointRounding.AwayFromZero), 0, 255);
         }
 
         return (Blend(r, alpha), Blend(g, alpha), Blend(b, alpha));
     }
 
-    public static void AssertPixelNear(Rgba32 actual, int r, int g, int b, int a = 255, int tolerance = JpegTolerance)
+    public static void AssertPixelNear(Rgba32 actual, int r, int g, int b, int a = 255, int tolerance = JPEG_TOLERANCE)
     {
         Assert.InRange(Math.Abs(actual.R - r), 0, tolerance);
         Assert.InRange(Math.Abs(actual.G - g), 0, tolerance);
@@ -245,7 +245,7 @@ internal static class ExtractionTestSupport
     }
 
     public static string[] FileNames(RanaPdfTool.Models.ExtractResult result)
-        => result.Files.Select(f => f.FileName).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        => [.. result.Files.Select(f => f.FileName).OrderBy(n => n, StringComparer.Ordinal)];
 
     public static string Combine(params string[] parts) => Path.Combine(parts);
 }

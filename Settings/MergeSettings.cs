@@ -41,13 +41,12 @@ public sealed class MergeSettings : CommonCommandSettings
 
     public override ValidationResult Validate()
     {
-        ValidationResult required = FirstError(
+        var required = FirstError(
             string.IsNullOrWhiteSpace(SourceDir) ? ValidationResult.Error("Option '--source' is required.") : ValidationResult.Success(),
             string.IsNullOrWhiteSpace(DestDir) ? ValidationResult.Error("Option '--destination' is required.") : ValidationResult.Success());
-        if (required is not { Successful: true })
-            return required;
-
-        return FirstError(
+        return required is not { Successful: true }
+            ? required
+            : FirstError(
             base.Validate(),
             (Raw, Quality) switch
             {

@@ -32,16 +32,16 @@ public sealed class MergeImagePreparer(IImageService imageService, ICommandOutpu
                 _output.Verbose($"{path}: start");
                 try
                 {
-                    ImageMetadata metadata = _imageService.InspectImage(path);
+                    var metadata = _imageService.InspectImage(path);
                     bool isPng = Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase);
 
                     if (isPng && !options.Raw)
                     {
-                        IDisposable lease = await budget.AcquireAsync(metadata.BilledBytes, token).ConfigureAwait(false);
+                        var lease = await budget.AcquireAsync(metadata.BilledBytes, token).ConfigureAwait(false);
                         string tempPath = Path.Combine(temporaryDirectory, $"{Guid.NewGuid():N}.jpg");
                         try
                         {
-                            using (FileStream stream = PrivateFiles.CreateNew(tempPath))
+                            using (var stream = PrivateFiles.CreateNew(tempPath))
                                 _imageService.ConvertPngToJpeg(path, stream, options.Quality);
                             items[index] = new PreparedImage(path, tempPath, metadata, ConvertedToJpeg: true, PlacementOrientation: 1);
                         }
@@ -77,7 +77,7 @@ public sealed class MergeImagePreparer(IImageService imageService, ICommandOutpu
                 }
             });
 
-        return new PreparedImageBatch(items, failures.Where(f => f != null).Cast<ProcessingFailure>().ToArray());
+        return new PreparedImageBatch(items, [.. failures.Where(f => f != null).Cast<ProcessingFailure>()]);
     }
 
     private static void TryDelete(string path)

@@ -16,14 +16,9 @@ namespace RanaPdfTool.Services;
 /// coordinate math live in <see cref="PageGeometry"/>; this service only reads and rewrites PDF
 /// objects and writes the staged output file supplied by the caller.
 /// </summary>
-public sealed class ResizePdfService
+public sealed class ResizePdfService(ICommandOutput? output = null)
 {
-    private readonly ICommandOutput? _output;
-
-    public ResizePdfService(ICommandOutput? output = null)
-    {
-        _output = output;
-    }
+    private readonly ICommandOutput? _output = output;
 
     /// <summary>
     /// Validates and resizes all pages. The output is written only when every page is valid and the
@@ -46,9 +41,9 @@ public sealed class ResizePdfService
         int inputPageCount = ReadPageCount(inputPdfPath, password);
 
         if (inputPageCount == 0)
-            return new ResizeResult(0, 0, 0, Array.Empty<ProcessingFailure>());
+            return new ResizeResult(0, 0, 0, []);
 
-        PageInspection inspection = await RunStageAsync(
+        var inspection = await RunStageAsync(
             "Inspecting pages",
             inputPageCount,
             handle => Task.Run(
@@ -58,12 +53,12 @@ public sealed class ResizePdfService
         if (inspection.Failures.Count > 0)
         {
             // A single invalid page means no PDF may be produced at all (UPDATE_GUIDE.md 3.10).
-            return new ResizeResult(inputPageCount, inspection.Geometries.Count, 0, inspection.Failures.ToArray());
+            return new ResizeResult(inputPageCount, inspection.Geometries.Count, 0, [.. inspection.Failures]);
         }
 
         try
         {
-            await RunStageAsync(
+            _ = await RunStageAsync(
                 "Resizing pages",
                 inputPageCount,
                 handle => Task.Run(
@@ -81,7 +76,7 @@ public sealed class ResizePdfService
             throw;
         }
 
-        return new ResizeResult(inputPageCount, inspection.Geometries.Count, inspection.Geometries.Count, Array.Empty<ProcessingFailure>());
+        return new ResizeResult(inputPageCount, inspection.Geometries.Count, inspection.Geometries.Count, []);
     }
 
     private Task<T> RunStageAsync<T>(string description, long? total, Func<IProgressHandle, Task<T>> operation)
@@ -91,8 +86,8 @@ public sealed class ResizePdfService
 
     private static int ReadPageCount(string inputPdfPath, string? password)
     {
-        using PdfReader reader = OpenReader(inputPdfPath, password);
-        using PdfDocument document = OpenDocument(reader, inputPdfPath, password, forWriting: false);
+        using var reader = OpenReader(inputPdfPath, password);
+        using var document = OpenDocument(reader, inputPdfPath, password, forWriting: false);
         try
         {
             return document.GetNumberOfPages();
@@ -113,8 +108,8 @@ public sealed class ResizePdfService
         var failures = new List<ProcessingFailure>();
         var geometries = new List<PageGeometry>();
 
-        using PdfReader reader = OpenReader(inputPdfPath, password);
-        using PdfDocument document = OpenDocument(reader, inputPdfPath, password, forWriting: false);
+        using var reader = OpenReader(inputPdfPath, password);
+        using var document = OpenDocument(reader, inputPdfPath, password, forWriting: false);
         for (int pageNumber = 1; pageNumber <= inputPageCount; pageNumber++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -131,7 +126,7 @@ public sealed class ResizePdfService
 
             _output?.Verbose($"{inputPdfPath}: page {pageNumber}: start");
 
-            PageGeometryResult geometryResult = PageGeometry.Create(ReadPageInput(page));
+            var geometryResult = PageGeometry.Create(ReadPageInput(page));
             if (geometryResult.Geometry is null)
             {
                 failures.Add(new ProcessingFailure(inputPdfPath, geometryResult.Message, pageNumber));
@@ -159,7 +154,7 @@ public sealed class ResizePdfService
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        using PdfReader reader = OpenReader(inputPdfPath, password);
+        using var reader = OpenReader(inputPdfPath, password);
         PdfWriter writer;
         try
         {
@@ -172,7 +167,7 @@ public sealed class ResizePdfService
 
         using (writer)
         {
-            using PdfDocument document = OpenDocument(reader, inputPdfPath, password, forWriting: true, writer);
+            using var document = OpenDocument(reader, inputPdfPath, password, forWriting: true, writer);
 
             int pageCount = document.GetNumberOfPages();
             if (pageCount != geometries.Count)
@@ -181,7 +176,7 @@ public sealed class ResizePdfService
             var lookup = new PageLookup(geometries);
             for (int pageNumber = 1; pageNumber <= pageCount; pageNumber++)
             {
-                PdfDictionary pageDictionary = document.GetPage(pageNumber).GetPdfObject();
+                var pageDictionary = document.GetPage(pageNumber).GetPdfObject();
                 lookup.Add(pageDictionary, geometries[pageNumber - 1]);
             }
 
@@ -206,13 +201,13 @@ public sealed class ResizePdfService
         {
             var properties = new ReaderProperties();
             if (!string.IsNullOrEmpty(password))
-                properties.SetPassword(Encoding.UTF8.GetBytes(password));
+                _ = properties.SetPassword(Encoding.UTF8.GetBytes(password));
 
             var reader = new PdfReader(inputPdfPath, properties);
             // Permission bits are not enforced as access control (UPDATE_GUIDE.md 3.11): a user
             // password is enough to read and rewrite the document, while a missing/wrong user
             // password is still rejected by iText's encryption layer.
-            reader.SetUnethicalReading(true);
+            _ = reader.SetUnethicalReading(true);
             return reader;
         }
         catch (BadPasswordException ex)
@@ -265,8 +260,8 @@ public sealed class ResizePdfService
     {
         try
         {
-            using PdfReader reader = new PdfReader(outputPdfPath);
-            using PdfDocument document = new PdfDocument(reader);
+            using var reader = new PdfReader(outputPdfPath);
+            using var document = new PdfDocument(reader);
             int actualPageCount = document.GetNumberOfPages();
             if (actualPageCount != expectedPageCount)
                 throw new OperationException($"The resized PDF contains {actualPageCount} pages instead of {expectedPageCount}.");
@@ -287,8 +282,8 @@ public sealed class ResizePdfService
         PageLookup lookup,
         TransformState state)
     {
-        PdfDictionary pageDictionary = page.GetPdfObject();
-        PageTransform transform = geometry.Transform;
+        var pageDictionary = page.GetPdfObject();
+        var transform = geometry.Transform;
 
         // Only rewrite boxes that exist: MediaBox is required, CropBox only when defined, and the
         // optional boxes only when present in the source page.
@@ -303,9 +298,9 @@ public sealed class ResizePdfService
             _ = page.Put(PdfName.ArtBox, ToPdfArray(geometry.OutputArtBox.Value));
 
         // Wrap every existing content stream in an outer q ... Q with T as the CTM.
-        PdfStream before = page.NewContentStreamBefore();
+        var before = page.NewContentStreamBefore();
         before.SetData(Encoding.ASCII.GetBytes(BuildContentPrefix(transform)));
-        PdfStream after = page.NewContentStreamAfter();
+        var after = page.NewContentStreamAfter();
         after.SetData(Encoding.ASCII.GetBytes("\nQ\n"));
 
         TransformAnnotations(pageDictionary, transform, lookup, state);
@@ -319,14 +314,12 @@ public sealed class ResizePdfService
         PageLookup lookup,
         TransformState state)
     {
-        PdfArray? annotations = Dereference(pageDictionary.Get(PdfName.Annots, false)) as PdfArray;
-        if (annotations is null)
+        if (Dereference(pageDictionary.Get(PdfName.Annots, false)) is not PdfArray annotations)
             return;
 
         for (int i = 0; i < annotations.Size(); i++)
         {
-            PdfDictionary? annotation = Dereference(annotations.Get(i, false)) as PdfDictionary;
-            if (annotation is null)
+            if (Dereference(annotations.Get(i, false)) is not PdfDictionary annotation)
                 continue;
 
             TransformAnnotationCoordinates(annotation, transform, state);
@@ -348,17 +341,16 @@ public sealed class ResizePdfService
 
     private static void TransformDestsDictionary(PdfDictionary container, PageLookup lookup, TransformState state)
     {
-        PdfDictionary? dests = Dereference(container.Get(PdfName.Dests, false)) as PdfDictionary;
-        if (dests is null || !state.VisitedNodes.Add(dests))
+        if (Dereference(container.Get(PdfName.Dests, false)) is not PdfDictionary dests || !state.VisitedNodes.Add(dests))
             return;
 
-        foreach (PdfName key in dests.KeySet().ToList())
+        foreach (var key in dests.KeySet().ToList())
             TransformDestination(dests.Get(key, false), lookup, state);
     }
 
     private static void TransformCatalog(PdfDictionary catalog, PageLookup lookup, TransformState state)
     {
-        PdfObject? openAction = catalog.Get(PdfName.OpenAction, false);
+        var openAction = catalog.Get(PdfName.OpenAction, false);
         if (Dereference(openAction) is PdfArray)
             TransformDestination(openAction, lookup, state);
         else
@@ -372,8 +364,7 @@ public sealed class ResizePdfService
 
     private static void TransformOutlines(PdfDictionary catalog, PageLookup lookup, TransformState state)
     {
-        PdfDictionary? outlines = Dereference(catalog.Get(PdfName.Outlines, false)) as PdfDictionary;
-        if (outlines is null)
+        if (Dereference(catalog.Get(PdfName.Outlines, false)) is not PdfDictionary outlines)
             return;
 
         var stack = new Stack<PdfObject?>();
@@ -387,10 +378,10 @@ public sealed class ResizePdfService
             TransformDestination(item.Get(PdfName.Dest, false), lookup, state);
             TransformAction(item.Get(PdfName.A, false), lookup, state);
 
-            PdfObject? first = item.Get(PdfName.First, false);
+            var first = item.Get(PdfName.First, false);
             if (first is not null && Dereference(first) is not null)
                 stack.Push(first);
-            PdfObject? next = item.Get(PdfName.Next, false);
+            var next = item.Get(PdfName.Next, false);
             if (next is not null && Dereference(next) is PdfDictionary)
                 stack.Push(next);
         }
@@ -408,7 +399,7 @@ public sealed class ResizePdfService
         int guard = 0;
         while (stack.Count > 0 && guard++ < 1_000_000)
         {
-            PdfDictionary node = stack.Pop();
+            var node = stack.Pop();
             if (!state.VisitedNodes.Add(node))
                 continue;
 
@@ -441,7 +432,7 @@ public sealed class ResizePdfService
         int guard = 0;
         while (stack.Count > 0 && guard++ < 1_000_000)
         {
-            PdfArray array = stack.Pop();
+            var array = stack.Pop();
             if (!state.VisitedNodes.Add(array))
                 continue;
 
@@ -516,13 +507,13 @@ public sealed class ResizePdfService
         if (!state.VisitedActionDictionaries.Add(actions))
             return;
 
-        foreach (PdfName key in actions.KeySet().ToList())
+        foreach (var key in actions.KeySet().ToList())
             TransformAction(actions.Get(key, false), lookup, state);
     }
 
     private static void TransformAction(PdfObject? rawAction, PageLookup lookup, TransformState state)
     {
-        PdfObject? actionObject = Dereference(rawAction);
+        var actionObject = Dereference(rawAction);
         if (actionObject is PdfArray actionArray)
         {
             for (int i = 0; i < actionArray.Size(); i++)
@@ -541,7 +532,7 @@ public sealed class ResizePdfService
 
     private static void TransformDestination(PdfObject? rawDestination, PageLookup lookup, TransformState state)
     {
-        PdfObject? destination = Dereference(rawDestination);
+        var destination = Dereference(rawDestination);
         if (destination is PdfArray destinationArray)
         {
             TransformDestinationArray(destinationArray, lookup, state);
@@ -559,13 +550,13 @@ public sealed class ResizePdfService
         if (destination.Size() < 2 || !state.VisitedArrays.Add(destination))
             return;
 
-        PageGeometry? geometry = lookup.ResolvePage(destination.Get(0, false));
+        var geometry = lookup.ResolvePage(destination.Get(0, false));
         if (geometry is null)
             return;
         if (Dereference(destination.Get(1, false)) is not PdfName kindName)
             return;
 
-        DestinationKind kind = PageTransform.ParseDestinationKind(kindName.GetValue());
+        var kind = PageTransform.ParseDestinationKind(kindName.GetValue());
         int operandCount = kind switch
         {
             DestinationKind.Xyz => 3,
@@ -580,10 +571,10 @@ public sealed class ResizePdfService
         if (available <= 0)
             return;
 
-        var operands = new double?[available];
+        double?[] operands = new double?[available];
         for (int i = 0; i < available; i++)
         {
-            PdfObject? element = Dereference(destination.Get(2 + i, false));
+            var element = Dereference(destination.Get(2 + i, false));
             if (element is null || element.IsNull())
             {
                 operands[i] = null;
@@ -603,16 +594,16 @@ public sealed class ResizePdfService
         for (int i = 0; i < available; i++)
         {
             if (operands[i].HasValue && transformed[i].HasValue)
-                destination.Set(2 + i, CreateNumber(transformed[i]!.Value));
+                _ = destination.Set(2 + i, CreateNumber(transformed[i]!.Value));
         }
     }
 
     private static string BuildContentPrefix(PageTransform transform)
     {
         var builder = new StringBuilder();
-        builder.Append("q\n");
-        builder.Append(FormatNumber(transform.Scale)).Append(" 0 0 ").Append(FormatNumber(transform.Scale)).Append(' ');
-        builder.Append(FormatNumber(transform.OffsetX)).Append(' ').Append(FormatNumber(transform.OffsetY)).Append(" cm\n");
+        _ = builder.Append("q\n");
+        _ = builder.Append(FormatNumber(transform.Scale)).Append(" 0 0 ").Append(FormatNumber(transform.Scale)).Append(' ');
+        _ = builder.Append(FormatNumber(transform.OffsetX)).Append(' ').Append(FormatNumber(transform.OffsetY)).Append(" cm\n");
         return builder.ToString();
     }
 
@@ -627,11 +618,13 @@ public sealed class ResizePdfService
 
     private static PdfArray ToPdfArray(GeoRectangle rectangle)
     {
-        var array = new PdfArray();
-        array.Add(CreateNumber(rectangle.Left));
-        array.Add(CreateNumber(rectangle.Bottom));
-        array.Add(CreateNumber(rectangle.Right));
-        array.Add(CreateNumber(rectangle.Top));
+        var array = new PdfArray
+        {
+            CreateNumber(rectangle.Left),
+            CreateNumber(rectangle.Bottom),
+            CreateNumber(rectangle.Right),
+            CreateNumber(rectangle.Top)
+        };
         return array;
     }
 
@@ -643,19 +636,19 @@ public sealed class ResizePdfService
     private static bool TryReadNumbers(PdfArray array, out double[] values)
     {
         int size = array.Size();
-        var result = new double[size];
+        double[] result = new double[size];
         for (int i = 0; i < size; i++)
         {
             if (Dereference(array.Get(i, false)) is not PdfNumber number)
             {
-                values = Array.Empty<double>();
+                values = [];
                 return false;
             }
 
             double value = number.DoubleValue();
             if (!double.IsFinite(value))
             {
-                values = Array.Empty<double>();
+                values = [];
                 return false;
             }
 
@@ -669,12 +662,12 @@ public sealed class ResizePdfService
     private static void WriteNumbers(PdfArray array, IReadOnlyList<double> values)
     {
         for (int i = 0; i < values.Count && i < array.Size(); i++)
-            array.Set(i, CreateNumber(values[i]));
+            _ = array.Set(i, CreateNumber(values[i]));
     }
 
     private static PageGeometryInput ReadPageInput(PdfPage page)
     {
-        PdfDictionary pageDictionary = page.GetPdfObject();
+        var pageDictionary = page.GetPdfObject();
         return new PageGeometryInput
         {
             MediaBox = ReadBox(GetInherited(pageDictionary, PdfName.MediaBox)),
@@ -689,11 +682,11 @@ public sealed class ResizePdfService
 
     private static PdfObject? GetInherited(PdfDictionary pageDictionary, PdfName key)
     {
-        PdfDictionary? current = pageDictionary;
+        var current = pageDictionary;
         int guard = 0;
         while (current is not null && guard++ < 256)
         {
-            PdfObject? value = Dereference(current.Get(key, false));
+            var value = Dereference(current.Get(key, false));
             if (value is not null && !value.IsNull())
                 return value;
             current = Dereference(current.Get(PdfName.Parent, false)) as PdfDictionary;
@@ -709,7 +702,7 @@ public sealed class ResizePdfService
         if (value is not PdfArray array)
             return [double.NaN]; // present but not an array -> invalid box
 
-        var numbers = new double[array.Size()];
+        double[] numbers = new double[array.Size()];
         for (int i = 0; i < array.Size(); i++)
             numbers[i] = Dereference(array.Get(i, false)) is PdfNumber number ? number.DoubleValue() : double.NaN;
         return numbers;
@@ -736,7 +729,7 @@ public sealed class ResizePdfService
     {
         try
         {
-            StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             return string.Equals(Path.GetFullPath(firstPath), Path.GetFullPath(secondPath), comparison);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
@@ -761,21 +754,16 @@ public sealed class ResizePdfService
     /// <summary>Looks up the page geometry for a destination's page reference.</summary>
     private sealed record PageInspection(List<PageGeometry> Geometries, List<ProcessingFailure> Failures);
 
-    private sealed class PageLookup
+    private sealed class PageLookup(IReadOnlyList<PageGeometry> byIndex)
     {
-        private readonly Dictionary<long, PageGeometry> _byReference = new();
+        private readonly Dictionary<long, PageGeometry> _byReference = [];
         private readonly Dictionary<PdfDictionary, PageGeometry> _byDictionary = new(ReferenceEqualityComparer.Instance);
-        private readonly IReadOnlyList<PageGeometry> _byIndex;
-
-        public PageLookup(IReadOnlyList<PageGeometry> byIndex)
-        {
-            _byIndex = byIndex;
-        }
+        private readonly IReadOnlyList<PageGeometry> _byIndex = byIndex;
 
         public void Add(PdfDictionary pageDictionary, PageGeometry geometry)
         {
             _byDictionary[pageDictionary] = geometry;
-            PdfIndirectReference? reference = pageDictionary.GetIndirectReference();
+            var reference = pageDictionary.GetIndirectReference();
             if (reference is not null)
                 _byReference[ReferenceKey(reference)] = geometry;
         }
@@ -784,17 +772,17 @@ public sealed class ResizePdfService
         {
             if (rawPage is PdfIndirectReference reference)
             {
-                if (_byReference.TryGetValue(ReferenceKey(reference), out PageGeometry? byReference))
+                if (_byReference.TryGetValue(ReferenceKey(reference), out var byReference))
                     return byReference;
                 rawPage = Dereference(reference);
             }
 
             if (rawPage is PdfDictionary dictionary)
             {
-                if (_byDictionary.TryGetValue(dictionary, out PageGeometry? byDictionary))
+                if (_byDictionary.TryGetValue(dictionary, out var byDictionary))
                     return byDictionary;
-                PdfIndirectReference? dictionaryReference = dictionary.GetIndirectReference();
-                if (dictionaryReference is not null && _byReference.TryGetValue(ReferenceKey(dictionaryReference), out PageGeometry? fromDictionaryReference))
+                var dictionaryReference = dictionary.GetIndirectReference();
+                if (dictionaryReference is not null && _byReference.TryGetValue(ReferenceKey(dictionaryReference), out var fromDictionaryReference))
                     return fromDictionaryReference;
             }
 

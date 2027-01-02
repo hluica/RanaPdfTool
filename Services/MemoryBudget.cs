@@ -4,13 +4,19 @@ namespace RanaPdfTool.Services;
 public sealed class MemoryBudget(long capacityBytes)
 {
     private readonly object _gate = new();
-    private readonly long _capacity = capacityBytes;
     private readonly LinkedList<Waiter> _waiters = new();
     private long _available = capacityBytes;
     private long _reserved;
 
-    public long CapacityBytes => _capacity;
-    public long ReservedBytes { get { lock (_gate) return _reserved; } }
+    public long CapacityBytes { get; } = capacityBytes;
+    public long ReservedBytes
+    {
+        get
+        {
+            lock (_gate)
+                return _reserved;
+        }
+    }
     public long PeakReservedBytes { get; private set; }
 
     /// <summary>Synchronous reservation for sequential work; fails instead of waiting.</summary>
@@ -20,8 +26,8 @@ public sealed class MemoryBudget(long capacityBytes)
             throw new ArgumentOutOfRangeException(nameof(bytes));
         lock (_gate)
         {
-            if (bytes > _capacity)
-                throw new RanaPdfTool.Errors.MemoryBudgetExceededException(bytes, _capacity);
+            if (bytes > CapacityBytes)
+                throw new RanaPdfTool.Errors.MemoryBudgetExceededException(bytes, CapacityBytes);
             if (_waiters.Count != 0 || _available < bytes)
                 throw new InvalidOperationException("The memory budget is busy.");
             Reserve(bytes);
@@ -37,8 +43,8 @@ public sealed class MemoryBudget(long capacityBytes)
 
         lock (_gate)
         {
-            if (bytes > _capacity)
-                throw new RanaPdfTool.Errors.MemoryBudgetExceededException(bytes, _capacity);
+            if (bytes > CapacityBytes)
+                throw new RanaPdfTool.Errors.MemoryBudgetExceededException(bytes, CapacityBytes);
             if (_waiters.Count == 0 && _available >= bytes)
             {
                 Reserve(bytes);
@@ -66,7 +72,7 @@ public sealed class MemoryBudget(long capacityBytes)
                 _ = waiter.Completion.TrySetCanceled(cancellationToken);
         }))
         {
-            await waiter.Completion.Task.ConfigureAwait(false);
+            _ = await waiter.Completion.Task.ConfigureAwait(false);
         }
 
         return new Lease(this, bytes);
@@ -88,7 +94,7 @@ public sealed class MemoryBudget(long capacityBytes)
             _reserved -= bytes;
             while (_waiters.First is { } first && first.Value.Bytes <= _available)
             {
-                Waiter waiter = first.Value;
+                var waiter = first.Value;
                 _waiters.RemoveFirst();
                 Reserve(waiter.Bytes);
                 _ = waiter.Completion.TrySetResult(true);

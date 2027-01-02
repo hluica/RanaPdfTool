@@ -27,16 +27,15 @@ public sealed class PdfService(
         if (paths.Count == 0)
             return new MergeResult(0, 0, [], []);
 
-        PreparedImageBatch batch = await _output.RunStageAsync(
+        var batch = await _output.RunStageAsync(
             "Preparing images",
             paths.Count,
             handle => _imagePreparer.PrepareAsync(paths, temporaryDirectory, options, handle, cancellationToken));
         var composer = new PdfBookComposer(_output);
         int preparedCount = batch.Items.Count(item => item != null);
-        if (preparedCount == 0)
-            return composer.Compose(rootNode, batch, outputPdfPath, options, null, cancellationToken);
-
-        return await _output.RunStageAsync(
+        return preparedCount == 0
+            ? composer.Compose(rootNode, batch, outputPdfPath, options, null, cancellationToken)
+            : await _output.RunStageAsync(
             "Composing PDF",
             preparedCount,
             handle => Task.Run(
