@@ -171,6 +171,6 @@ public static class Program
     {
         string? version = Assembly.GetExecutingAssembly()
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        return !string.IsNullOrWhiteSpace(version) ? version : "5.1.1";
+        return !string.IsNullOrWhiteSpace(version) ? version : "5.1.2";
     }
 }
