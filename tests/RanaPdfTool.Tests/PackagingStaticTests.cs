@@ -258,6 +258,7 @@ public sealed class PackagingStaticTests
             "v5.0.0",
             "v5.0.1",
             "v5.1.0",
+            "v5.1.1",
             "v4.0.1",
             "v3.2.2",
             "v3.0.3",
@@ -401,14 +402,14 @@ public sealed class PackagingStaticTests
         string script = Path.Combine(RepoRoot, "scripts", "verify-release-tag.sh");
         Assert.True(File.Exists(script), "scripts/verify-release-tag.sh must exist.");
 
-        var ok = RunBash(bash, script, "v5.1.0");
+        var ok = RunBash(bash, script, "v5.1.1");
         Assert.Equal(0, ok.ExitCode);
 
-        var mismatch = RunBash(bash, script, "v5.1.1");
+        var mismatch = RunBash(bash, script, "v5.1.2");
         Assert.NotEqual(0, mismatch.ExitCode);
         Assert.Contains("does not match", mismatch.StdErr, StringComparison.OrdinalIgnoreCase);
 
-        var badPrefix = RunBash(bash, script, "5.1.0");
+        var badPrefix = RunBash(bash, script, "5.1.1");
         Assert.NotEqual(0, badPrefix.ExitCode);
     }
 
