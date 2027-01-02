@@ -3,7 +3,7 @@ namespace RanaPdfTool.Services;
 /// <summary>Async byte accounting shared by all concurrent image conversions.</summary>
 public sealed class MemoryBudget(long capacityBytes)
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly LinkedList<Waiter> _waiters = new();
     private long _available = capacityBytes;
     private long _reserved;
@@ -22,8 +22,7 @@ public sealed class MemoryBudget(long capacityBytes)
     /// <summary>Synchronous reservation for sequential work; fails instead of waiting.</summary>
     public IDisposable Acquire(long bytes)
     {
-        if (bytes < 0)
-            throw new ArgumentOutOfRangeException(nameof(bytes));
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
         lock (_gate)
         {
             if (bytes > CapacityBytes)
@@ -37,8 +36,7 @@ public sealed class MemoryBudget(long capacityBytes)
 
     public async ValueTask<IDisposable> AcquireAsync(long bytes, CancellationToken cancellationToken)
     {
-        if (bytes < 0)
-            throw new ArgumentOutOfRangeException(nameof(bytes));
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (_gate)

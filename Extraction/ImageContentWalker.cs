@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 using iText.IO.Source;
 using iText.Kernel.Exceptions;
 using iText.Kernel.Pdf;
-using iText.Kernel.Pdf.Canvas.Parser;
 using iText.Kernel.Pdf.Canvas.Parser.Util;
 
 namespace RanaPdfTool.Extraction;

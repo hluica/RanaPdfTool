@@ -143,7 +143,7 @@ public sealed class SpectreProgressUi(IAnsiConsole console) : IProgressUi
 
     private sealed class SpectreProgressHandle(ProgressTask task) : IProgressHandle
     {
-        private readonly object _gate = new();
+        private readonly Lock _gate = new();
 
         public void Advance(long amount = 1)
         {

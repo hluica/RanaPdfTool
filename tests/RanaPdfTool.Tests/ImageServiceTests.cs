@@ -1,12 +1,10 @@
 using System.Buffers.Binary;
 using System.Text;
 
-using RanaPdfTool.Models;
 using RanaPdfTool.Services;
 using RanaPdfTool.Services.Imaging;
 
 using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Bmp;
 using SixLabors.ImageSharp.Formats.Gif;
 using SixLabors.ImageSharp.Formats.Jpeg;
@@ -14,8 +12,6 @@ using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Metadata;
 using SixLabors.ImageSharp.Metadata.Profiles.Exif;
 using SixLabors.ImageSharp.PixelFormats;
-
-using ImageMetadata = RanaPdfTool.Models.ImageMetadata;
 
 namespace RanaPdfTool.Tests;
 

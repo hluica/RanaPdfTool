@@ -76,7 +76,7 @@ public static class CliRunner
 
 public sealed class FakeCommandOutput : ICommandOutput
 {
-    private readonly object _stageGate = new();
+    private readonly Lock _stageGate = new();
 
     public List<string> Infos { get; } = [];
     public List<string> Successes { get; } = [];

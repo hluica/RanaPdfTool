@@ -53,8 +53,7 @@ public sealed class OutputTransaction : IDisposable
         CancellationToken cancellationToken,
         Action<int>? onItemPlaced = null)
     {
-        if (_disposed)
-            throw new ObjectDisposedException(nameof(OutputTransaction));
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (outputs.Count == 0)
             return [];
 
