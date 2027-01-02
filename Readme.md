@@ -63,6 +63,7 @@ git checkout v5.1.0
 
 dotnet --version                       # global.json 固定为 10.0.404
 dotnet restore --locked-mode           # 使用已提交的 packages.lock.json
+dotnet format RanaPdfTool.slnx --no-restore --verify-no-changes
 dotnet build -c Release --no-restore -p:ContinuousIntegrationBuild=true
 dotnet test tests/RanaPdfTool.Tests/RanaPdfTool.Tests.csproj -c Release --no-build --filter "Category!=Rendering&Category!=Performance"
 dotnet pack RanaPdfTool.csproj -c Release -p:ContinuousIntegrationBuild=true
@@ -71,7 +72,7 @@ dotnet pack RanaPdfTool.csproj -c Release -p:ContinuousIntegrationBuild=true
 dotnet run --project RanaPdfTool.csproj -- merge --help
 ```
 
-- `global.json` 将 SDK 固定为 **10.0.404** 且 `rollForward = disable`；安装其他 SDK 版本会直接失败。CI 使用 `dotnet restore --locked-mode` 与 `-p:ContinuousIntegrationBuild=true`。
+- `global.json` 将 SDK 固定为 **10.0.404** 且 `rollForward = disable`；安装其他 SDK 版本会直接失败。CI 使用 `dotnet restore --locked-mode` 与 `-p:ContinuousIntegrationBuild=true`，并在 Linux 作业中执行 `dotnet format RanaPdfTool.slnx --no-restore --verify-no-changes` 校验代码格式；`.editorconfig` 与 `Directory.Build.props` 的 `EnforceCodeStyleInBuild` 会在本地构建时报告风格问题。
 - Release 构建或 `dotnet pack` 需要有效的 Six Labors 许可证（仓库根目录的 `sixlabors.lic`，或 MSBuild 属性 `SixLaborsLicenseKey`）。本地旧 `nupkg/` 目录不再用于交付，发布包只由 CI 从干净 checkout 构建。
 - `dotnet pack` 默认输出到仓库的 `nupkg/` 目录（已被 `.gitignore` 忽略）。
 
@@ -498,4 +499,4 @@ RanaPdfTool resize -f secret.pdf -p '<password>' --on-conflict rename
 - 测试项目位于 `tests/RanaPdfTool.Tests`（xUnit，`net10.0`），覆盖 CLI、输出事务、merge、extract、resize、PowerShell 脚本、打包与静态检查、Linux 渲染与性能。
 - 本地常规测试：`dotnet test tests/RanaPdfTool.Tests/RanaPdfTool.Tests.csproj -c Release --filter "Category!=Rendering&Category!=Performance"`。
 - 渲染测试（Linux，需要 Ghostscript）：`--filter "Category=Rendering"`；性能测试（Linux，需要 `/usr/bin/time -v`）：`--filter "Category=Performance"`。
-- CI 在每次 push 与 pull_request 上运行 Windows 与 Linux 的常规测试，并运行 Linux Rendering 与 Linux Performance 作业（macOS 不在当前 CI 矩阵中）。发布仅由 `v*` 标签触发；发布前会校验 tag 与 `<Version>` 一致、Six Labors 许可到期、打包内容、`RanaPdfTool.deps.json` 与 SHA-256。
+- CI 在每次 push 与 pull_request 上运行 Windows 与 Linux 的常规测试，并运行 Linux Rendering 与 Linux Performance 作业（macOS 不在当前 CI 矩阵中）；Linux 常规测试作业在构建前执行 `dotnet format --verify-no-changes`，格式不符合 `.editorconfig` 时直接失败。发布仅由 `v*` 标签触发；发布前同样执行格式校验，并校验 tag 与 `<Version>` 一致、Six Labors 许可到期、打包内容、`RanaPdfTool.deps.json` 与 SHA-256。

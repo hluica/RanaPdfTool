@@ -103,6 +103,7 @@ public sealed class PackagingStaticTests
         Assert.Contains("ubuntu-latest", testJob, StringComparison.Ordinal);
         Assert.DoesNotContain("macos-latest", testJob, StringComparison.Ordinal);
         Assert.Contains("dotnet restore --locked-mode", testJob, StringComparison.Ordinal);
+        Assert.Contains("dotnet format RanaPdfTool.slnx --no-restore --verify-no-changes", testJob, StringComparison.Ordinal);
         Assert.Contains("dotnet build -c Release --no-restore", testJob, StringComparison.Ordinal);
         Assert.Contains("-p:ContinuousIntegrationBuild=true", testJob, StringComparison.Ordinal);
         Assert.Contains("dotnet test tests/RanaPdfTool.Tests/RanaPdfTool.Tests.csproj -c Release --no-build", testJob, StringComparison.Ordinal);
@@ -192,6 +193,7 @@ public sealed class PackagingStaticTests
         Assert.Contains("windows-latest", test, StringComparison.Ordinal);
         Assert.Contains("ubuntu-latest", test, StringComparison.Ordinal);
         Assert.DoesNotContain("macos-latest", test, StringComparison.Ordinal);
+        Assert.Contains("dotnet format RanaPdfTool.slnx --no-restore --verify-no-changes", test, StringComparison.Ordinal);
         Assert.Contains("dotnet test tests/RanaPdfTool.Tests/RanaPdfTool.Tests.csproj -c Release --no-build", test, StringComparison.Ordinal);
     }
 
