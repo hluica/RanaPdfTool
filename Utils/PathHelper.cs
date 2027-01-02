@@ -117,7 +117,7 @@ public static class PathHelper
         return newPath;
     }
 
-    /// <summary>Returns the nearest existing directory at or above <see cref="directory"/>.</summary>
+    /// <summary>Returns the nearest existing directory at or above <paramref name="directory"/>.</summary>
     public static string GetNearestExistingDirectory(string directory)
     {
         string current = Path.GetFullPath(directory);

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;

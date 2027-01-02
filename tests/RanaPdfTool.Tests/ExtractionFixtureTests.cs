@@ -6,8 +6,6 @@ using iText.Kernel.Pdf;
 using RanaPdfTool.Models;
 using RanaPdfTool.Services;
 
-using SixLabors.ImageSharp.PixelFormats;
-
 namespace RanaPdfTool.Tests;
 
 public sealed class ExtractionFixtureTests

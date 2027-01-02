@@ -7,7 +7,6 @@ using RanaPdfTool.Settings;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.PixelFormats;
-using Spectre.Console;
 using PageSize = iText.Kernel.Geom.PageSize;
 
 namespace RanaPdfTool.Tests;

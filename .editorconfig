@@ -20,6 +20,7 @@ insert_final_newline = true
 # 组织 Using
 dotnet_separate_import_directive_groups = true:warning
 dotnet_sort_system_directives_first = true:warning
+dotnet_diagnostic.IDE0005.severity = warning
 
 # 括号首选项
 dotnet_style_parentheses_in_arithmetic_binary_operators = always_for_clarity:warning
@@ -126,3 +127,16 @@ csharp_space_around_declaration_statements = ignore
 # 包装首选项
 csharp_preserve_single_line_blocks = true:warning
 csharp_preserve_single_line_statements = false:warning
+
+#### C# 实质性代码规则 ####
+
+dotnet_diagnostic.SYSLIB1054.severity = warning
+dotnet_diagnostic.IDE0330.severity = warning
+dotnet_diagnostic.CA1507.severity = warning
+dotnet_diagnostic.CA1508.severity = warning
+dotnet_diagnostic.CA1510.severity = warning
+dotnet_diagnostic.CA1511.severity = warning
+dotnet_diagnostic.CA1512.severity = warning
+dotnet_diagnostic.CA1513.severity = warning
+dotnet_diagnostic.CA1517.severity = warning
+dotnet_diagnostic.CA2101.severity = warning

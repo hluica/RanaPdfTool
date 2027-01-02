@@ -3,7 +3,6 @@ using RanaPdfTool.Services.Imaging;
 using RanaPdfTool.Services.Interfaces;
 
 using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Metadata.Profiles.Exif;
 using SixLabors.ImageSharp.PixelFormats;
