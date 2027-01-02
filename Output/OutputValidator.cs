@@ -39,7 +39,7 @@ public static class OutputValidator
             if (string.Equals(info.Extension, ".dat", StringComparison.OrdinalIgnoreCase))
                 return;
 
-            using FileStream stream = File.OpenRead(path);
+            using var stream = File.OpenRead(path);
             if (Image.Identify(stream) == null)
                 throw new OperationException($"Generated image cannot be recognized: {path}");
         }

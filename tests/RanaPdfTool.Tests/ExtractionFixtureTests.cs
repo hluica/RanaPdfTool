@@ -21,12 +21,12 @@ public sealed class ExtractionFixtureTests
 
     private static byte[] Rgb(params (byte R, byte G, byte B)[] pixels)
     {
-        var data = new byte[pixels.Length * 3];
+        byte[] data = new byte[pixels.Length * 3];
         for (int i = 0; i < pixels.Length; i++)
         {
             data[i * 3] = pixels[i].R;
-            data[i * 3 + 1] = pixels[i].G;
-            data[i * 3 + 2] = pixels[i].B;
+            data[(i * 3) + 1] = pixels[i].G;
+            data[(i * 3) + 2] = pixels[i].B;
         }
 
         return data;
@@ -36,26 +36,26 @@ public sealed class ExtractionFixtureTests
     {
         byte[] grayInline = [100, 150, 200, 250];
         using var document = new PdfDocument(new PdfWriter(pdfPath));
-        PdfPage page = document.AddNewPage();
-        PdfStream imageA = ExtractionTestSupport.CreateImageStream(document, Rgb((255, 0, 0), (255, 0, 0), (255, 0, 0), (255, 0, 0)), PdfName.DeviceRGB, 2, 2);
-        PdfStream imageB = ExtractionTestSupport.CreateImageStream(document, Rgb((0, 255, 0), (0, 255, 0), (0, 255, 0), (0, 255, 0)), PdfName.DeviceRGB, 2, 2);
-        PdfStream unused = ExtractionTestSupport.CreateImageStream(document, Rgb((0, 0, 255), (0, 0, 255), (0, 0, 255), (0, 0, 255)), PdfName.DeviceRGB, 2, 2);
-        ExtractionTestSupport.XObjects(page).Put(new PdfName("ImA"), imageA.GetIndirectReference());
-        ExtractionTestSupport.XObjects(page).Put(new PdfName("ImB"), imageB.GetIndirectReference());
-        ExtractionTestSupport.XObjects(page).Put(new PdfName("Unused"), unused.GetIndirectReference());
+        var page = document.AddNewPage();
+        var imageA = ExtractionTestSupport.CreateImageStream(document, Rgb((255, 0, 0), (255, 0, 0), (255, 0, 0), (255, 0, 0)), PdfName.DeviceRGB, 2, 2);
+        var imageB = ExtractionTestSupport.CreateImageStream(document, Rgb((0, 255, 0), (0, 255, 0), (0, 255, 0), (0, 255, 0)), PdfName.DeviceRGB, 2, 2);
+        var unused = ExtractionTestSupport.CreateImageStream(document, Rgb((0, 0, 255), (0, 0, 255), (0, 0, 255), (0, 0, 255)), PdfName.DeviceRGB, 2, 2);
+        _ = ExtractionTestSupport.XObjects(page).Put(new PdfName("ImA"), imageA.GetIndirectReference());
+        _ = ExtractionTestSupport.XObjects(page).Put(new PdfName("ImB"), imageB.GetIndirectReference());
+        _ = ExtractionTestSupport.XObjects(page).Put(new PdfName("Unused"), unused.GetIndirectReference());
 
         byte[] formContent = BuildFormContent();
-        ExtractionTestSupport.AddForm(document, page, "Fm1", formContent, ("ImB", imageB), ("ImA", imageA));
+        _ = ExtractionTestSupport.AddForm(document, page, "Fm1", formContent, ("ImB", imageB), ("ImA", imageA));
 
-        PdfStream mask = ExtractionTestSupport.CreateStencilMask(document, [0xF0], 4, 2);
-        ExtractionTestSupport.XObjects(page).Put(new PdfName("Mask1"), mask.GetIndirectReference());
+        var mask = ExtractionTestSupport.CreateStencilMask(document, [0xF0], 4, 2);
+        _ = ExtractionTestSupport.XObjects(page).Put(new PdfName("Mask1"), mask.GetIndirectReference());
 
         ExtractionTestSupport.SetContent(
             page,
             "/ImA Do\n/Fm1 Do\n/ImA Do\n/Mask1 Do\n");
 
-        PdfPage page2 = document.AddNewPage();
-        ExtractionTestSupport.XObjects(page2).Put(new PdfName("ImA"), imageA.GetIndirectReference());
+        var page2 = document.AddNewPage();
+        _ = ExtractionTestSupport.XObjects(page2).Put(new PdfName("ImA"), imageA.GetIndirectReference());
         ExtractionTestSupport.SetContent(page2, "/ImA Do\n");
         return grayInline;
     }
@@ -73,9 +73,9 @@ public sealed class ExtractionFixtureTests
     {
         using var temp = new TemporaryDirectory();
         string pdf = temp.Combine("ordering.pdf");
-        BuildOrderingFixture(pdf);
+        _ = BuildOrderingFixture(pdf);
 
-        ExtractResult result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
+        var result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
         Assert.Equal(2, result.PageCount);
         Assert.Equal(4, result.ExtractedCount);
         Assert.Empty(result.Failures);
@@ -84,13 +84,13 @@ public sealed class ExtractionFixtureTests
             ExtractionTestSupport.FileNames(result));
 
         var byName = result.Files.ToDictionary(f => f.FileName, f => f.StagedPath, StringComparer.Ordinal);
-        Rgba32 first = ExtractionTestSupport.ReadPixel(byName["page_1_img_1.png"], 0, 0);
+        var first = ExtractionTestSupport.ReadPixel(byName["page_1_img_1.png"], 0, 0);
         Assert.Equal((255, 0, 0), (first.R, first.G, first.B));
-        Rgba32 second = ExtractionTestSupport.ReadPixel(byName["page_1_img_2.png"], 0, 0);
+        var second = ExtractionTestSupport.ReadPixel(byName["page_1_img_2.png"], 0, 0);
         Assert.Equal((0, 255, 0), (second.R, second.G, second.B));
-        Rgba32 third = ExtractionTestSupport.ReadPixel(byName["page_1_img_3.png"], 0, 0);
+        var third = ExtractionTestSupport.ReadPixel(byName["page_1_img_3.png"], 0, 0);
         Assert.Equal((100, 100, 100), (third.R, third.G, third.B));
-        Rgba32 page2 = ExtractionTestSupport.ReadPixel(byName["page_2_img_1.png"], 0, 0);
+        var page2 = ExtractionTestSupport.ReadPixel(byName["page_2_img_1.png"], 0, 0);
         Assert.Equal((255, 0, 0), (page2.R, page2.G, page2.B));
         Assert.DoesNotContain(result.Files, f => f.FileName.Contains("img_4", StringComparison.Ordinal));
     }
@@ -103,11 +103,11 @@ public sealed class ExtractionFixtureTests
         byte[] inline = ExtractionTestSupport.InlineImageContent(2, 2, 1, [100, 150, 200, 250], count: 2);
         using (var document = new PdfDocument(new PdfWriter(pdf)))
         {
-            PdfPage page = document.AddNewPage();
+            var page = document.AddNewPage();
             ExtractionTestSupport.SetContent(page, inline);
         }
 
-        ExtractResult result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
+        var result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
         Assert.Equal(2, result.ExtractedCount);
         Assert.Empty(result.Failures);
         Assert.Equal(["page_1_img_1.png", "page_1_img_2.png"], ExtractionTestSupport.FileNames(result));
@@ -121,18 +121,18 @@ public sealed class ExtractionFixtureTests
         string pdf = temp.Combine("inline-whitespace.pdf");
         using (var document = new PdfDocument(new PdfWriter(pdf)))
         {
-            PdfPage page = document.AddNewPage();
+            var page = document.AddNewPage();
             ExtractionTestSupport.SetContent(page, ExtractionTestSupport.InlineImageContent(2, 2, 1, [10, 20, 30, 40]));
         }
 
-        ExtractResult result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
+        var result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
 
         Assert.Equal(1, result.ExtractedCount);
         Assert.Empty(result.Failures);
-        Rgba32 first = ExtractionTestSupport.ReadPixel(result.Files[0].StagedPath, 0, 0);
-        Rgba32 second = ExtractionTestSupport.ReadPixel(result.Files[0].StagedPath, 1, 0);
-        Rgba32 third = ExtractionTestSupport.ReadPixel(result.Files[0].StagedPath, 0, 1);
-        Rgba32 fourth = ExtractionTestSupport.ReadPixel(result.Files[0].StagedPath, 1, 1);
+        var first = ExtractionTestSupport.ReadPixel(result.Files[0].StagedPath, 0, 0);
+        var second = ExtractionTestSupport.ReadPixel(result.Files[0].StagedPath, 1, 0);
+        var third = ExtractionTestSupport.ReadPixel(result.Files[0].StagedPath, 0, 1);
+        var fourth = ExtractionTestSupport.ReadPixel(result.Files[0].StagedPath, 1, 1);
         Assert.Equal((10, 10, 10), (first.R, first.G, first.B));
         Assert.Equal((20, 20, 20), (second.R, second.G, second.B));
         Assert.Equal((30, 30, 30), (third.R, third.G, third.B));
@@ -154,14 +154,14 @@ public sealed class ExtractionFixtureTests
 
         using (var document = new PdfDocument(new PdfWriter(pdf)))
         {
-            PdfPage page = document.AddNewPage();
+            var page = document.AddNewPage();
             byte[] prefix = Encoding.ASCII.GetBytes("q 20 0 0 20 0 0 cm\nBI /W 2 /H 2 /CS /G /BPC 8 /F /Fl ID ");
             byte[] suffix = Encoding.ASCII.GetBytes("\nEI Q\n");
             byte[] content = [.. prefix, .. compressed, .. suffix];
             ExtractionTestSupport.SetContent(page, content);
         }
 
-        ExtractResult result = await RunAsync(pdf, temp.Combine("staging"));
+        var result = await RunAsync(pdf, temp.Combine("staging"));
 
         Assert.Equal(1, result.ExtractedCount);
         Assert.Empty(result.Failures);
@@ -176,13 +176,13 @@ public sealed class ExtractionFixtureTests
         byte[] inline = ExtractionTestSupport.InlineImageContent(2, 2, 3, [255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 0]);
         using (var document = new PdfDocument(new PdfWriter(pdf)))
         {
-            PdfPage page = document.AddNewPage();
+            var page = document.AddNewPage();
             ExtractionTestSupport.SetContent(page, inline);
         }
 
-        ExtractResult result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
+        var result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
         Assert.Equal(["page_1_img_1.png"], ExtractionTestSupport.FileNames(result));
-        Rgba32 pixel = ExtractionTestSupport.ReadPixel(result.Files[0].StagedPath, 0, 0);
+        var pixel = ExtractionTestSupport.ReadPixel(result.Files[0].StagedPath, 0, 0);
         Assert.Equal((255, 0, 0), (pixel.R, pixel.G, pixel.B));
     }
 
@@ -193,18 +193,18 @@ public sealed class ExtractionFixtureTests
         string pdf = temp.Combine("aliases.pdf");
         using (var document = new PdfDocument(new PdfWriter(pdf)))
         {
-            PdfStream shared = ExtractionTestSupport.CreateImageStream(document, Rgb((10, 200, 30), (10, 200, 30), (10, 200, 30), (10, 200, 30)), PdfName.DeviceRGB, 2, 2);
-            PdfPage page1 = document.AddNewPage();
-            ExtractionTestSupport.XObjects(page1).Put(new PdfName("LogoA"), shared.GetIndirectReference());
-            ExtractionTestSupport.XObjects(page1).Put(new PdfName("LogoB"), shared.GetIndirectReference());
+            var shared = ExtractionTestSupport.CreateImageStream(document, Rgb((10, 200, 30), (10, 200, 30), (10, 200, 30), (10, 200, 30)), PdfName.DeviceRGB, 2, 2);
+            var page1 = document.AddNewPage();
+            _ = ExtractionTestSupport.XObjects(page1).Put(new PdfName("LogoA"), shared.GetIndirectReference());
+            _ = ExtractionTestSupport.XObjects(page1).Put(new PdfName("LogoB"), shared.GetIndirectReference());
             ExtractionTestSupport.SetContent(page1, "/LogoA Do\n/LogoB Do\n");
 
-            PdfPage page2 = document.AddNewPage();
-            ExtractionTestSupport.XObjects(page2).Put(new PdfName("LogoB"), shared.GetIndirectReference());
+            var page2 = document.AddNewPage();
+            _ = ExtractionTestSupport.XObjects(page2).Put(new PdfName("LogoB"), shared.GetIndirectReference());
             ExtractionTestSupport.SetContent(page2, "/LogoB Do\n");
         }
 
-        ExtractResult result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
+        var result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
         Assert.Equal(2, result.ExtractedCount);
         Assert.Equal(["page_1_img_1.png", "page_2_img_1.png"], ExtractionTestSupport.FileNames(result));
     }
@@ -216,18 +216,18 @@ public sealed class ExtractionFixtureTests
         string pdf = temp.Combine("circular.pdf");
         using (var document = new PdfDocument(new PdfWriter(pdf)))
         {
-            PdfPage page = document.AddNewPage();
-            PdfStream imageA = ExtractionTestSupport.CreateImageStream(document, Rgb((255, 0, 0), (255, 0, 0), (255, 0, 0), (255, 0, 0)), PdfName.DeviceRGB, 2, 2);
-            PdfStream imageB = ExtractionTestSupport.CreateImageStream(document, Rgb((0, 0, 255), (0, 0, 255), (0, 0, 255), (0, 0, 255)), PdfName.DeviceRGB, 2, 2);
-            PdfStream form2 = ExtractionTestSupport.AddForm(document, page, "Fm2", "/ImB Do\n", ("ImB", imageB));
-            PdfStream form1 = ExtractionTestSupport.AddForm(document, page, "Fm1", "/ImA Do\n/Fm2 Do\n", ("ImA", imageA), ("Fm2", form2));
-            form1.GetAsDictionary(PdfName.Resources)!.GetAsDictionary(PdfName.XObject)!.Put(new PdfName("Fm1"), form1.GetIndirectReference());
-            form2.GetAsDictionary(PdfName.Resources)!.GetAsDictionary(PdfName.XObject)!.Put(new PdfName("Fm1"), form1.GetIndirectReference());
+            var page = document.AddNewPage();
+            var imageA = ExtractionTestSupport.CreateImageStream(document, Rgb((255, 0, 0), (255, 0, 0), (255, 0, 0), (255, 0, 0)), PdfName.DeviceRGB, 2, 2);
+            var imageB = ExtractionTestSupport.CreateImageStream(document, Rgb((0, 0, 255), (0, 0, 255), (0, 0, 255), (0, 0, 255)), PdfName.DeviceRGB, 2, 2);
+            var form2 = ExtractionTestSupport.AddForm(document, page, "Fm2", "/ImB Do\n", ("ImB", imageB));
+            var form1 = ExtractionTestSupport.AddForm(document, page, "Fm1", "/ImA Do\n/Fm2 Do\n", ("ImA", imageA), ("Fm2", form2));
+            _ = form1.GetAsDictionary(PdfName.Resources)!.GetAsDictionary(PdfName.XObject)!.Put(new PdfName("Fm1"), form1.GetIndirectReference());
+            _ = form2.GetAsDictionary(PdfName.Resources)!.GetAsDictionary(PdfName.XObject)!.Put(new PdfName("Fm1"), form1.GetIndirectReference());
             form2.SetData(Encoding.ASCII.GetBytes("/ImB Do\n/Fm1 Do\n"), false);
             ExtractionTestSupport.SetContent(page, "/Fm1 Do\n");
         }
 
-        ExtractResult result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
+        var result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
         Assert.Equal(["page_1_img_1.png", "page_1_img_2.png"], ExtractionTestSupport.FileNames(result));
         Assert.Empty(result.Failures);
         Assert.Contains(result.Warnings, w => w.Contains("circular", StringComparison.OrdinalIgnoreCase));
@@ -238,12 +238,12 @@ public sealed class ExtractionFixtureTests
     {
         using var temp = new TemporaryDirectory();
         string pdf = temp.Combine("deterministic.pdf");
-        BuildOrderingFixture(pdf);
+        _ = BuildOrderingFixture(pdf);
 
-        ExtractResult first = await RunAsync(pdf, temp.Combine("first"), raw: true);
-        ExtractResult second = await RunAsync(pdf, temp.Combine("second"), raw: true);
+        var first = await RunAsync(pdf, temp.Combine("first"), raw: true);
+        var second = await RunAsync(pdf, temp.Combine("second"), raw: true);
         Assert.Equal(ExtractionTestSupport.FileNames(first), ExtractionTestSupport.FileNames(second));
-        foreach ((GeneratedFile a, GeneratedFile b) in first.Files.Zip(second.Files))
+        foreach ((var a, var b) in first.Files.Zip(second.Files))
         {
             Assert.Equal(a.FileName, b.FileName);
             Assert.Equal(await File.ReadAllBytesAsync(a.StagedPath), await File.ReadAllBytesAsync(b.StagedPath));
@@ -257,18 +257,18 @@ public sealed class ExtractionFixtureTests
         string pdf = temp.Combine("form-dedup.pdf");
         using (var document = new PdfDocument(new PdfWriter(pdf)))
         {
-            PdfPage page = document.AddNewPage();
-            PdfStream image = ExtractionTestSupport.CreateImageStream(document, Rgb((1, 2, 3), (1, 2, 3), (1, 2, 3), (1, 2, 3)), PdfName.DeviceRGB, 2, 2);
-            ExtractionTestSupport.XObjects(page).Put(new PdfName("ImA"), image.GetIndirectReference());
-            ExtractionTestSupport.AddForm(document, page, "Fm1", "/ImA Do\n", ("ImA", image));
+            var page = document.AddNewPage();
+            var image = ExtractionTestSupport.CreateImageStream(document, Rgb((1, 2, 3), (1, 2, 3), (1, 2, 3), (1, 2, 3)), PdfName.DeviceRGB, 2, 2);
+            _ = ExtractionTestSupport.XObjects(page).Put(new PdfName("ImA"), image.GetIndirectReference());
+            _ = ExtractionTestSupport.AddForm(document, page, "Fm1", "/ImA Do\n", ("ImA", image));
             ExtractionTestSupport.SetContent(page, "/ImA Do\n/Fm1 Do\n");
 
-            PdfPage page2 = document.AddNewPage();
-            ExtractionTestSupport.XObjects(page2).Put(new PdfName("ImA"), image.GetIndirectReference());
+            var page2 = document.AddNewPage();
+            _ = ExtractionTestSupport.XObjects(page2).Put(new PdfName("ImA"), image.GetIndirectReference());
             ExtractionTestSupport.SetContent(page2, "/ImA Do\n");
         }
 
-        ExtractResult result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
+        var result = await RunAsync(pdf, temp.Combine("staging"), raw: true);
         Assert.Equal(["page_1_img_1.png", "page_2_img_1.png"], ExtractionTestSupport.FileNames(result));
     }
 
@@ -279,13 +279,13 @@ public sealed class ExtractionFixtureTests
         string pdf = temp.Combine("unused.pdf");
         using (var document = new PdfDocument(new PdfWriter(pdf)))
         {
-            PdfPage page = document.AddNewPage();
-            ExtractionTestSupport.AddRawImage(document, page, "Im1", Rgb((255, 0, 0), (255, 0, 0), (255, 0, 0), (255, 0, 0)), PdfName.DeviceRGB, 2, 2);
+            var page = document.AddNewPage();
+            _ = ExtractionTestSupport.AddRawImage(document, page, "Im1", Rgb((255, 0, 0), (255, 0, 0), (255, 0, 0), (255, 0, 0)), PdfName.DeviceRGB, 2, 2);
             ExtractionTestSupport.SetContent(page, "q 0 0 10 10 re f Q\n");
         }
 
         string staging = temp.Combine("staging");
-        ExtractResult result = await RunAsync(pdf, staging, raw: true);
+        var result = await RunAsync(pdf, staging, raw: true);
         Assert.Equal(0, result.ExtractedCount);
         Assert.Empty(result.Files);
         Assert.Empty(result.Failures);

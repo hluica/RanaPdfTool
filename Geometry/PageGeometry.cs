@@ -110,9 +110,9 @@ public readonly record struct PageTransform(double Scale, double OffsetX, double
 
     public bool IsFinite => double.IsFinite(Scale) && double.IsFinite(OffsetX) && double.IsFinite(OffsetY);
 
-    public double ApplyX(double x) => Scale * x + OffsetX;
+    public double ApplyX(double x) => (Scale * x) + OffsetX;
 
-    public double ApplyY(double y) => Scale * y + OffsetY;
+    public double ApplyY(double y) => (Scale * y) + OffsetY;
 
     public GeoPoint Apply(double x, double y) => new(ApplyX(x), ApplyY(y));
 
@@ -148,7 +148,7 @@ public readonly record struct PageTransform(double Scale, double OffsetX, double
         if (coordinates.Count % 2 != 0)
             throw new ArgumentException("A coordinate list must contain an even number of values.", nameof(coordinates));
 
-        var result = new double[coordinates.Count];
+        double[] result = new double[coordinates.Count];
         for (int i = 0; i < coordinates.Count; i += 2)
         {
             result[i] = ApplyX(coordinates[i]);
@@ -164,16 +164,19 @@ public readonly record struct PageTransform(double Scale, double OffsetX, double
         if (string.IsNullOrEmpty(fitName))
             return DestinationKind.Unknown;
 
-        ReadOnlySpan<char> name = fitName[0] == '/' ? fitName.AsSpan(1) : fitName.AsSpan();
-        if (name.SequenceEqual("XYZ")) return DestinationKind.Xyz;
-        if (name.SequenceEqual("FitR")) return DestinationKind.FitR;
-        if (name.SequenceEqual("FitH")) return DestinationKind.FitH;
-        if (name.SequenceEqual("FitBH")) return DestinationKind.FitBH;
-        if (name.SequenceEqual("FitV")) return DestinationKind.FitV;
-        if (name.SequenceEqual("FitBV")) return DestinationKind.FitBV;
-        if (name.SequenceEqual("FitB")) return DestinationKind.FitB;
-        if (name.SequenceEqual("Fit")) return DestinationKind.Fit;
-        return DestinationKind.Unknown;
+        var name = fitName[0] == '/' ? fitName.AsSpan(1) : fitName.AsSpan();
+        return name switch
+        {
+            "XYZ" => DestinationKind.Xyz,
+            "FitR" => DestinationKind.FitR,
+            "FitH" => DestinationKind.FitH,
+            "FitBH" => DestinationKind.FitBH,
+            "FitV" => DestinationKind.FitV,
+            "FitBV" => DestinationKind.FitBV,
+            "FitB" => DestinationKind.FitB,
+            "Fit" => DestinationKind.Fit,
+            _ => DestinationKind.Unknown,
+        };
     }
 
     /// <summary>
@@ -185,7 +188,7 @@ public readonly record struct PageTransform(double Scale, double OffsetX, double
     public double?[] ApplyToDestination(DestinationKind kind, IReadOnlyList<double?> operands)
     {
         ArgumentNullException.ThrowIfNull(operands);
-        var result = new double?[operands.Count];
+        double?[] result = new double?[operands.Count];
         for (int i = 0; i < operands.Count; i++)
             result[i] = operands[i];
 
@@ -261,10 +264,10 @@ public readonly record struct PageGeometryResult(PageGeometry? Geometry, PageGeo
 public sealed class PageGeometry
 {
     /// <summary>Target display width of every resized page in points (A4 width).</summary>
-    public const double TargetPageWidth = 595.276;
+    public const double TARGET_PAGE_WIDTH = 595.276;
 
     /// <summary>Maximum allowed page dimension in points (14,400 pt = 200 inches).</summary>
-    public const double MaxPageDimension = 14400.0;
+    public const double MAX_PAGE_DIMENSION = 14400.0;
 
     /// <summary>Normalized rotation: 0, 90, 180 or 270.</summary>
     public int Rotation { get; private init; }
@@ -340,7 +343,7 @@ public sealed class PageGeometry
     {
         ArgumentNullException.ThrowIfNull(input);
 
-        if (!GeoRectangle.TryCreate(input.MediaBox, out GeoRectangle mediaBox) || mediaBox.IsEmpty)
+        if (!GeoRectangle.TryCreate(input.MediaBox, out var mediaBox) || mediaBox.IsEmpty)
             return Fail(PageGeometryError.InvalidMediaBox, "The page MediaBox is missing or invalid.");
 
         bool hasCropBox = input.CropBox is not null;
@@ -357,7 +360,7 @@ public sealed class PageGeometry
         GeoRectangle? trimBox = null;
         if (input.TrimBox is not null)
         {
-            if (!GeoRectangle.TryCreate(input.TrimBox, out GeoRectangle value))
+            if (!GeoRectangle.TryCreate(input.TrimBox, out var value))
                 return Fail(PageGeometryError.InvalidOptionalBox, "The page TrimBox is invalid.");
             trimBox = value;
         }
@@ -365,7 +368,7 @@ public sealed class PageGeometry
         GeoRectangle? bleedBox = null;
         if (input.BleedBox is not null)
         {
-            if (!GeoRectangle.TryCreate(input.BleedBox, out GeoRectangle value))
+            if (!GeoRectangle.TryCreate(input.BleedBox, out var value))
                 return Fail(PageGeometryError.InvalidOptionalBox, "The page BleedBox is invalid.");
             bleedBox = value;
         }
@@ -373,7 +376,7 @@ public sealed class PageGeometry
         GeoRectangle? artBox = null;
         if (input.ArtBox is not null)
         {
-            if (!GeoRectangle.TryCreate(input.ArtBox, out GeoRectangle value))
+            if (!GeoRectangle.TryCreate(input.ArtBox, out var value))
                 return Fail(PageGeometryError.InvalidOptionalBox, "The page ArtBox is invalid.");
             artBox = value;
         }
@@ -396,15 +399,15 @@ public sealed class PageGeometry
                 return Fail(PageGeometryError.InvalidUserUnit, "The page UserUnit value is invalid; it must be a finite positive number.");
         }
 
-        if (!cropBox.TryIntersect(mediaBox, out GeoRectangle visibleBox) || visibleBox.IsEmpty || !visibleBox.IsFinite)
+        if (!cropBox.TryIntersect(mediaBox, out var visibleBox) || visibleBox.IsEmpty || !visibleBox.IsFinite)
             return Fail(PageGeometryError.EmptyVisibleBox, "The visible page area (CropBox intersected with MediaBox) is empty or invalid.");
 
         // Pre-transform dimensions (visible box, UserUnit applied) must not exceed the limit.
-        if (visibleBox.Width * userUnit > MaxPageDimension || visibleBox.Height * userUnit > MaxPageDimension)
+        if (visibleBox.Width * userUnit > MAX_PAGE_DIMENSION || visibleBox.Height * userUnit > MAX_PAGE_DIMENSION)
             return Fail(PageGeometryError.DimensionLimitExceeded, "The visible page dimensions exceed the 14,400 pt limit.");
 
         double displayedWidth = (rotation is 0 or 180 ? visibleBox.Width : visibleBox.Height) * userUnit;
-        double scale = TargetPageWidth / displayedWidth;
+        double scale = TARGET_PAGE_WIDTH / displayedWidth;
         if (!double.IsFinite(scale) || scale <= 0)
             return Fail(PageGeometryError.InvalidScale, "The page scale could not be computed.");
 
@@ -412,9 +415,9 @@ public sealed class PageGeometry
         if (!transform.IsFinite)
             return Fail(PageGeometryError.InvalidScale, "The page transform is not finite.");
 
-        GeoRectangle outputMediaBox = transform.Apply(mediaBox);
-        GeoRectangle outputCropBox = transform.Apply(cropBox);
-        GeoRectangle outputVisibleBox = transform.Apply(visibleBox);
+        var outputMediaBox = transform.Apply(mediaBox);
+        var outputCropBox = transform.Apply(cropBox);
+        var outputVisibleBox = transform.Apply(visibleBox);
         GeoRectangle? outputTrimBox = trimBox.HasValue ? transform.Apply(trimBox.Value) : null;
         GeoRectangle? outputBleedBox = bleedBox.HasValue ? transform.Apply(bleedBox.Value) : null;
         GeoRectangle? outputArtBox = artBox.HasValue ? transform.Apply(artBox.Value) : null;
@@ -428,10 +431,9 @@ public sealed class PageGeometry
         }
 
         // Post-transform page dimensions (MediaBox, UserUnit applied) must not exceed the limit.
-        if (outputMediaBox.Width * userUnit > MaxPageDimension || outputMediaBox.Height * userUnit > MaxPageDimension)
-            return Fail(PageGeometryError.DimensionLimitExceeded, "The transformed page dimensions exceed the 14,400 pt limit.");
-
-        return new PageGeometryResult(
+        return outputMediaBox.Width * userUnit > MAX_PAGE_DIMENSION || outputMediaBox.Height * userUnit > MAX_PAGE_DIMENSION
+            ? Fail(PageGeometryError.DimensionLimitExceeded, "The transformed page dimensions exceed the 14,400 pt limit.")
+            : new PageGeometryResult(
             new PageGeometry
             {
                 Rotation = rotation,

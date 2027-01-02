@@ -58,8 +58,8 @@ public static class CliRunner
         start.Environment["DOTNET_NOLOGO"] = "1";
 
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Unable to start dotnet.");
-        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         try
         {
@@ -96,13 +96,29 @@ public sealed class FakeCommandOutput : ICommandOutput
         IsQuiet = quiet;
     }
 
-    public void Info(string text) { if (!IsQuiet) Infos.Add(text); }
-    public void Success(string message, string committedPath) { if (!IsQuiet) Successes.Add(message + " " + committedPath); }
-    public void Warning(string text) { if (!IsQuiet) Warnings.Add(text); }
+    public void Info(string text)
+    {
+        if (!IsQuiet)
+            Infos.Add(text);
+    }
+    public void Success(string message, string committedPath)
+    {
+        if (!IsQuiet)
+            Successes.Add(message + " " + committedPath);
+    }
+    public void Warning(string text)
+    {
+        if (!IsQuiet)
+            Warnings.Add(text);
+    }
     public void Error(string text) => Errors.Add(text);
     public void Partial(string message, IReadOnlyList<string> committedPaths) => Partials.Add(message + " " + string.Join('|', committedPaths));
     public void Cancelled(string text) => Cancellations.Add(text);
-    public void Verbose(string text) { if (IsVerbose) VerboseMessages.Add(text); }
+    public void Verbose(string text)
+    {
+        if (IsVerbose)
+            VerboseMessages.Add(text);
+    }
     public void Failure(string sourcePath, string message, int? pageNumber = null, int? imageNumber = null) => Failures.Add($"{sourcePath}: {message}");
     public void WriteException(Exception exception) => Errors.Add(exception.ToString());
 
@@ -139,7 +155,7 @@ public sealed class RecordedProgressStage(string description, long? total)
     public void Advance(long amount)
     {
         if (amount > 0)
-            Interlocked.Add(ref _advances, amount);
+            _ = Interlocked.Add(ref _advances, amount);
     }
 
     public void MarkCompleted() => Interlocked.Exchange(ref _completed, 1);

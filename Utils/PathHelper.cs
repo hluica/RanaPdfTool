@@ -5,16 +5,11 @@ namespace RanaPdfTool.Utils;
 
 public static class PathHelper
 {
-    public static string ResolveAbsolutePath(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-            throw new ArgumentException("Path cannot be empty.");
-
-        if (path.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
-            throw new ArgumentException("Path contains invalid characters.");
-
-        return Path.GetFullPath(path, Directory.GetCurrentDirectory());
-    }
+    public static string ResolveAbsolutePath(string path) => string.IsNullOrWhiteSpace(path)
+            ? throw new ArgumentException("Path cannot be empty.")
+            : path.IndexOfAny(Path.GetInvalidPathChars()) >= 0
+            ? throw new ArgumentException("Path contains invalid characters.")
+            : Path.GetFullPath(path, Directory.GetCurrentDirectory());
 
     /// <summary>Replaces every Unicode control character with the literal \uXXXX form.</summary>
     public static string SanitizeForDisplay(string value)
@@ -87,7 +82,7 @@ public static class PathHelper
     {
         try
         {
-            FileSystemInfo? resolved = new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true);
+            var resolved = new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true);
             if (resolved != null)
                 return Path.GetFullPath(resolved.FullName);
         }

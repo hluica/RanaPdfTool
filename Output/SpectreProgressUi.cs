@@ -16,27 +16,21 @@ public static class ProgressUiFactory
         if (!isTerminal || !useColor)
             return NullProgressUi.Instance;
 
-        IAnsiConsole console = ConsoleOutputFactory.CreateProgress(writer, useColor, terminalWidth);
+        var console = ConsoleOutputFactory.CreateProgress(writer, useColor, terminalWidth);
         return new SpectreProgressUi(console);
     }
 }
 
 /// <summary>Spectre.Console stage progress using an injected output and standard 16-color styles.</summary>
-public sealed class SpectreProgressUi : IProgressUi
+public sealed class SpectreProgressUi(IAnsiConsole console) : IProgressUi
 {
     private static readonly Style ProcessingStyle = new(foreground: Color.Yellow);
     private static readonly Style FinishedStyle = new(foreground: Color.Green);
     private static readonly Style RemainingStyle = new(foreground: Color.Grey);
 
-    private readonly IAnsiConsole _console;
+    private readonly IAnsiConsole _console = console ?? throw new ArgumentNullException(nameof(console));
 
-    public SpectreProgressUi(IAnsiConsole console)
-    {
-        _console = console ?? throw new ArgumentNullException(nameof(console));
-        IsEnabled = console.Profile.Capabilities.Interactive && console.Profile.Capabilities.Ansi;
-    }
-
-    public bool IsEnabled { get; }
+    public bool IsEnabled { get; } = console.Profile.Capabilities.Interactive && console.Profile.Capabilities.Ansi;
 
     public async Task<T> RunAsync<T>(
         string description,
@@ -53,12 +47,12 @@ public sealed class SpectreProgressUi : IProgressUi
         Task<T>? operationTask = null;
         bool operationStarted = false;
 
-        Progress progress = CreateProgress(total);
+        var progress = CreateProgress(total);
         try
         {
             await progress.StartAsync(async context =>
             {
-                ProgressTask task = context.AddTask(
+                var task = context.AddTask(
                     Markup.Escape(description),
                     autoStart: true,
                     maxValue: total ?? 100);
@@ -79,18 +73,20 @@ public sealed class SpectreProgressUi : IProgressUi
                 }
                 finally
                 {
-                    try { task.StopTask(); } catch { }
+                    try
+                    {
+                        task.StopTask();
+                    }
+                    catch { }
                 }
             }).ConfigureAwait(false);
 
-            if (operationFailure is not null)
-                operationFailure.Throw();
+            operationFailure?.Throw();
             return result;
         }
         catch (Exception)
         {
-            if (operationFailure is not null)
-                operationFailure.Throw();
+            operationFailure?.Throw();
 
             if (operationStarted && operationTask is not null)
             {
@@ -120,17 +116,14 @@ public sealed class SpectreProgressUi : IProgressUi
             IndeterminateStyle = ProcessingStyle,
         };
 
-        if (total is null)
-        {
-            return _console.Progress()
+        return total is null
+            ? _console.Progress()
                 .AutoClear(true)
                 .Columns(
                     new TaskDescriptionColumn(),
                     bar,
-                    new SpinnerColumn { Style = ProcessingStyle });
-        }
-
-        return _console.Progress()
+                    new SpinnerColumn { Style = ProcessingStyle })
+            : _console.Progress()
             .AutoClear(true)
             .Columns(
                 new TaskDescriptionColumn(),
@@ -159,7 +152,11 @@ public sealed class SpectreProgressUi : IProgressUi
 
             lock (_gate)
             {
-                try { task.Increment(amount); } catch { }
+                try
+                {
+                    task.Increment(amount);
+                }
+                catch { }
             }
         }
     }

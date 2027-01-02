@@ -17,7 +17,7 @@ public static class NodeHelper
         var failures = new List<ProcessingFailure>();
         var warnings = new List<string>();
 
-        DirectoryNode root = Scan(rootInfo, isRoot: true);
+        var root = Scan(rootInfo, isRoot: true);
         return new DirectoryScanResult(root, failures, warnings);
 
         DirectoryNode Scan(DirectoryInfo directory, bool isRoot)
@@ -44,7 +44,7 @@ public static class NodeHelper
 
             var node = new DirectoryNode { Name = directory.Name };
 
-            foreach (FileInfo file in fileInfos.OrderBy(f => f.FullName, comparer))
+            foreach (var file in fileInfos.OrderBy(f => f.FullName, comparer))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!ValidExtensions.Contains(file.Extension))
@@ -59,7 +59,7 @@ public static class NodeHelper
                 node.Files.Add(file.FullName);
             }
 
-            foreach (DirectoryInfo subdirectory in directoryInfos.OrderBy(d => d.Name, comparer))
+            foreach (var subdirectory in directoryInfos.OrderBy(d => d.Name, comparer))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (IsSkippedLink(subdirectory) || (subdirectory.Attributes & FileAttributes.ReparsePoint) != 0)
@@ -68,7 +68,7 @@ public static class NodeHelper
                     continue;
                 }
 
-                DirectoryNode child = Scan(subdirectory, isRoot: false);
+                var child = Scan(subdirectory, isRoot: false);
                 if (child.TotalFileCount() > 0)
                     node.Children.Add(child);
             }
@@ -97,9 +97,9 @@ public static class NodeHelper
     public static IEnumerable<List<string>> GetAllFileLists(DirectoryNode node)
     {
         yield return node.Files;
-        foreach (DirectoryNode child in node.Children)
+        foreach (var child in node.Children)
         {
-            foreach (List<string> list in GetAllFileLists(child))
+            foreach (var list in GetAllFileLists(child))
                 yield return list;
         }
     }

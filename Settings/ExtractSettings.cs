@@ -35,12 +35,9 @@ public sealed class ExtractSettings : CommonCommandSettings
     [Description("Existing output handling for each image: fail (default), rename, or overwrite. Values are lowercase and case-sensitive.")]
     public string? OnConflict { get; set; }
 
-    public override ValidationResult Validate()
-    {
-        if (string.IsNullOrWhiteSpace(FilePath))
-            return ValidationResult.Error("Option '--file' is required.");
-
-        return FirstError(
+    public override ValidationResult Validate() => string.IsNullOrWhiteSpace(FilePath)
+            ? ValidationResult.Error("Option '--file' is required.")
+            : FirstError(
             base.Validate(),
             (Raw, Quality) switch
             {
@@ -50,5 +47,4 @@ public sealed class ExtractSettings : CommonCommandSettings
             },
             Password is { Length: 0 } ? ValidationResult.Error("Password must not be empty.") : ValidationResult.Success(),
             SettingsValidation.ValidateConflict(OnConflict));
-    }
 }

@@ -53,7 +53,7 @@ public sealed class ResizeCommand(IPdfService pdfService, ICommandOutput output)
             _output.Info("Resizing PDF pages...");
             transaction = OutputTransaction.ForFileTarget(finalPath);
             string stagedPdf = transaction.GetStagedPath("output.pdf");
-            ResizeResult result = await _pdfService.ResizePdfPagesAsync(
+            var result = await _pdfService.ResizePdfPagesAsync(
                 inputFile,
                 stagedPdf,
                 settings.Password,
@@ -82,7 +82,7 @@ public sealed class ResizeCommand(IPdfService pdfService, ICommandOutput output)
             }
 
             OutputValidator.ValidatePdf(stagedPdf);
-            IReadOnlyList<string> committed = transaction.Commit(
+            var committed = transaction.Commit(
                 [new PendingOutput(stagedPdf, finalPath)],
                 mode,
                 cancellationToken);
@@ -143,7 +143,7 @@ public sealed class ResizeCommand(IPdfService pdfService, ICommandOutput output)
 
     private void ReportFailures(IReadOnlyList<ProcessingFailure> failures)
     {
-        foreach (ProcessingFailure failure in failures)
+        foreach (var failure in failures)
             _output.Failure(failure.SourcePath, failure.Message, failure.PageNumber, failure.ImageNumber);
     }
 }

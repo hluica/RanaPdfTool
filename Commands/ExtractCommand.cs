@@ -39,7 +39,7 @@ public sealed class ExtractCommand(IPdfService pdfService, ICommandOutput output
             transaction = OutputTransaction.ForDirectoryTarget(finalOutputDirectory);
             var options = new ExtractServiceOptions(settings.Quality ?? 90, settings.Raw, settings.Password);
 
-            ExtractResult result = await _pdfService.ExtractImagesAsync(
+            var result = await _pdfService.ExtractImagesAsync(
                 inputFile,
                 transaction.StagingRoot,
                 options,
@@ -49,7 +49,7 @@ public sealed class ExtractCommand(IPdfService pdfService, ICommandOutput output
                 _output.Warning(warning);
 
             var failures = new List<ProcessingFailure>(result.Failures);
-            List<PendingOutput> pending = result.Files.Count == 0
+            var pending = result.Files.Count == 0
                 ? []
                 : await _output.RunStageAsync(
                     "Validating images",
@@ -57,7 +57,7 @@ public sealed class ExtractCommand(IPdfService pdfService, ICommandOutput output
                     handle => Task.Run(() =>
                     {
                         var validated = new List<PendingOutput>();
-                        foreach (GeneratedFile file in result.Files)
+                        foreach (var file in result.Files)
                         {
                             string finalPath = Path.Combine(finalOutputDirectory, file.FileName);
                             try
@@ -87,8 +87,8 @@ public sealed class ExtractCommand(IPdfService pdfService, ICommandOutput output
                 return 0;
             }
 
-            ConflictMode mode = ParseConflictMode(settings.OnConflict);
-            IReadOnlyList<string> committed = await _output.RunStageAsync(
+            var mode = ParseConflictMode(settings.OnConflict);
+            var committed = await _output.RunStageAsync(
                 "Committing",
                 pending.Count,
                 handle => Task.Run(() => transaction.Commit(
@@ -164,9 +164,9 @@ public sealed class ExtractCommand(IPdfService pdfService, ICommandOutput output
                 throw new OperationException($"Invalid destination path: {settings.DestDir}", ex);
             }
 
-            if (PathHelper.EntryExists(directory) && !Directory.Exists(directory))
-                throw new OperationException($"Destination path exists and is not a directory: {directory}");
-            return directory;
+            return PathHelper.EntryExists(directory) && !Directory.Exists(directory)
+                ? throw new OperationException($"Destination path exists and is not a directory: {directory}")
+                : directory;
         }
 
         return Path.GetDirectoryName(inputFile)!;
@@ -182,7 +182,7 @@ public sealed class ExtractCommand(IPdfService pdfService, ICommandOutput output
 
     private void ReportFailures(IReadOnlyList<ProcessingFailure> failures)
     {
-        foreach (ProcessingFailure failure in failures)
+        foreach (var failure in failures)
             _output.Failure(failure.SourcePath, failure.Message, failure.PageNumber, failure.ImageNumber);
     }
 }

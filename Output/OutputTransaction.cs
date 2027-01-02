@@ -39,12 +39,9 @@ public sealed class OutputTransaction : IDisposable
     public static OutputTransaction ForDirectoryTarget(string outputDirectory, IOutputFileSystem? fileSystem = null)
         => new(Path.GetFullPath(outputDirectory), fileSystem ?? new PhysicalOutputFileSystem());
 
-    public string GetStagedPath(string fileName)
-    {
-        if (string.IsNullOrWhiteSpace(fileName) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            throw new ArgumentException("Invalid staged file name.", nameof(fileName));
-        return Path.Combine(StagingRoot, fileName);
-    }
+    public string GetStagedPath(string fileName) => string.IsNullOrWhiteSpace(fileName) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            ? throw new ArgumentException("Invalid staged file name.", nameof(fileName))
+            : Path.Combine(StagingRoot, fileName);
 
     /// <summary>
     /// Resolves conflicts for all outputs, then moves them into place. Cancellation is observed only
@@ -63,7 +60,7 @@ public sealed class OutputTransaction : IDisposable
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        foreach (PendingOutput output in outputs)
+        foreach (var output in outputs)
         {
             if (!_fs.EntryExists(output.StagedPath))
                 throw new OperationException($"Staged output is missing: {output.StagedPath}");
@@ -74,7 +71,7 @@ public sealed class OutputTransaction : IDisposable
         bool backupsRequired = false;
 
         // Phase 1: validate conflicts and compute final paths without modifying anything.
-        foreach (PendingOutput output in outputs)
+        foreach (var output in outputs)
         {
             string original = Path.GetFullPath(output.FinalPath);
             string finalPath;
@@ -115,11 +112,11 @@ public sealed class OutputTransaction : IDisposable
         try
         {
             // Phase 2: create missing parent directories (tracking them for rollback).
-            foreach (PlannedPlacement placement in planned)
+            foreach (var placement in planned)
                 EnsureDirectory(Path.GetDirectoryName(placement.FinalPath)!, createdDirectories);
 
             // Phase 3: move every existing target to a same-volume backup.
-            foreach (PlannedPlacement placement in planned)
+            foreach (var placement in planned)
             {
                 if (!placement.HasBackup)
                     continue;
@@ -131,7 +128,7 @@ public sealed class OutputTransaction : IDisposable
             }
 
             // Phase 4: place complete new files. No overwrite=true is ever used.
-            foreach (PlannedPlacement placement in planned)
+            foreach (var placement in planned)
             {
                 _fs.MoveEntry(placement.StagedPath, placement.FinalPath);
                 placed.Add(placement);
@@ -144,7 +141,7 @@ public sealed class OutputTransaction : IDisposable
                 _fs.DeleteDirectory(backupRoot, recursive: true);
             TryDeleteStaging();
 
-            return planned.Select(p => p.FinalPath).ToArray();
+            return [.. planned.Select(p => p.FinalPath)];
         }
         catch
         {
@@ -156,7 +153,7 @@ public sealed class OutputTransaction : IDisposable
 
             for (int i = backups.Count - 1; i >= 0; i--)
             {
-                PlannedPlacement placement = backups[i];
+                var placement = backups[i];
                 TryRun(() =>
                 {
                     if (placement.BackupPath != null && _fs.EntryExists(placement.BackupPath))

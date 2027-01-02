@@ -51,7 +51,7 @@ public static class CliArgumentValidator
             throw new UsageException($"Unknown command '{display}'. Commands are case-sensitive.");
         }
 
-        HashSet<string> allowed = CommandOptions[command];
+        var allowed = CommandOptions[command];
         for (int i = 1; i < args.Length; i++)
         {
             string arg = args[i];

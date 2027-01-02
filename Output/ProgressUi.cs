@@ -48,16 +48,10 @@ public static class ProgressUiExtensions
         bool enabled,
         string description,
         long? total,
-        Func<IProgressHandle, Task<T>> operation)
-    {
-        if (!enabled
+        Func<IProgressHandle, Task<T>> operation) => !enabled
             || progress is null
             || !progress.IsEnabled
-            || (total is long count && count <= 0))
-        {
-            return operation(NullProgressHandle.Instance);
-        }
-
-        return progress.RunAsync(description, total, operation);
-    }
+            || (total is long count && count <= 0)
+            ? operation(NullProgressHandle.Instance)
+            : progress.RunAsync(description, total, operation);
 }

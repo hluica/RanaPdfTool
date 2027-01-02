@@ -12,16 +12,13 @@ internal static class SettingsValidation
             ? ValidationResult.Success()
             : ValidationResult.Error("Option '--on-conflict' must be one of: fail, rename, overwrite (lowercase).");
 
-    public static ValidationResult ValidateSuffix(string? suffix)
-    {
-        if (string.IsNullOrWhiteSpace(suffix) || suffix.Length is < 1 or > 64)
-            return ValidationResult.Error("Suffix must contain between 1 and 64 characters and must not be blank.");
-        if (suffix is "." or "..")
-            return ValidationResult.Error("Suffix must not be '.' or '..'.");
-        if (suffix.IndexOfAny(ForbiddenSuffixCharacters) >= 0 || suffix.Any(char.IsControl))
-            return ValidationResult.Error("Suffix must not contain path separators, control characters, or any of: < > : \" | ? *");
-        if (suffix.EndsWith(' ') || suffix.EndsWith('.'))
-            return ValidationResult.Error("Suffix must not end with a space or a period.");
-        return ValidationResult.Success();
-    }
+    public static ValidationResult ValidateSuffix(string? suffix) => string.IsNullOrWhiteSpace(suffix) || suffix.Length is < 1 or > 64
+            ? ValidationResult.Error("Suffix must contain between 1 and 64 characters and must not be blank.")
+            : suffix is "." or ".."
+            ? ValidationResult.Error("Suffix must not be '.' or '..'.")
+            : suffix.IndexOfAny(ForbiddenSuffixCharacters) >= 0 || suffix.Any(char.IsControl)
+            ? ValidationResult.Error("Suffix must not contain path separators, control characters, or any of: < > : \" | ? *")
+            : suffix.EndsWith(' ') || suffix.EndsWith('.')
+            ? ValidationResult.Error("Suffix must not end with a space or a period.")
+            : ValidationResult.Success();
 }

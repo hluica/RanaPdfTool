@@ -23,7 +23,7 @@ internal static class PdfImageEncoder
         {
             for (int x = 0; x < pixels.Width; x++)
             {
-                int offset = (y * pixels.Width + x) * 4;
+                int offset = ((y * pixels.Width) + x) * 4;
                 int alpha = rgba[offset + 3];
                 image[x, y] = new Rgb24(
                     CompositeOnWhite(rgba[offset], alpha),
@@ -40,7 +40,7 @@ internal static class PdfImageEncoder
     public static byte[] EncodePng(DecodedPixels pixels)
     {
         var pixelsSpan = MemoryMarshal.Cast<byte, Rgba32>(pixels.Rgba.AsSpan());
-        using Image<Rgba32> image = Image.LoadPixelData<Rgba32>(pixelsSpan, pixels.Width, pixels.Height);
+        using var image = Image.LoadPixelData<Rgba32>(pixelsSpan, pixels.Width, pixels.Height);
         using var stream = new MemoryStream();
         image.SaveAsPng(stream);
         return stream.ToArray();
@@ -50,7 +50,7 @@ internal static class PdfImageEncoder
     private static byte CompositeOnWhite(byte color, int alpha)
     {
         double a = alpha / 255.0;
-        return (byte)Math.Clamp((int)Math.Round(a * color + (1 - a) * 255, MidpointRounding.AwayFromZero), 0, 255);
+        return (byte)Math.Clamp((int)Math.Round((a * color) + ((1 - a) * 255), MidpointRounding.AwayFromZero), 0, 255);
     }
 }
 
@@ -65,37 +65,24 @@ internal static class PdfImageExporter
 
         byte[] rawBytes = new PdfImageXObject(stream).GetImageBytes();
 
-        if (rawMode)
-        {
-            if (!hasMask && identityDecode)
-            {
-                return ResolveRawExport(stream, rawBytes);
-            }
-
-            if (!PdfImageDecoder.TryDecodeRaw(stream, resources, out DecodedPixels pixels)
-                && !PdfImageDecoder.TryDecodeWithImageSharp(stream, resources, out pixels))
-            {
-                throw new InvalidOperationException("The image could not be decoded to apply its mask or /Decode mapping.");
-            }
-
-            return new ImageExportResult(PdfImageEncoder.EncodePng(pixels), "png", null);
-        }
-
-        if (isDct && identityDecode && !hasMask && IsJpeg(rawBytes))
-            return new ImageExportResult(rawBytes, "jpg", null);
-
-        if (!PdfImageDecoder.TryDecodeRaw(stream, resources, out DecodedPixels decoded)
-            && !PdfImageDecoder.TryDecodeWithImageSharp(stream, resources, out decoded))
-        {
-            throw new InvalidOperationException("The image could not be decoded or converted to JPEG.");
-        }
-
-        return new ImageExportResult(PdfImageEncoder.EncodeJpeg(decoded, options.Quality), "jpg", null);
+        return rawMode
+            ? !hasMask && identityDecode
+                ? ResolveRawExport(stream, rawBytes)
+                : !PdfImageDecoder.TryDecodeRaw(stream, resources, out var pixels)
+                && !PdfImageDecoder.TryDecodeWithImageSharp(stream, resources, out pixels)
+                ? throw new InvalidOperationException("The image could not be decoded to apply its mask or /Decode mapping.")
+                : new ImageExportResult(PdfImageEncoder.EncodePng(pixels), "png", null)
+            : isDct && identityDecode && !hasMask && IsJpeg(rawBytes)
+            ? new ImageExportResult(rawBytes, "jpg", null)
+            : !PdfImageDecoder.TryDecodeRaw(stream, resources, out var decoded)
+            && !PdfImageDecoder.TryDecodeWithImageSharp(stream, resources, out decoded)
+            ? throw new InvalidOperationException("The image could not be decoded or converted to JPEG.")
+            : new ImageExportResult(PdfImageEncoder.EncodeJpeg(decoded, options.Quality), "jpg", null);
     }
 
     private static ImageExportResult ResolveRawExport(PdfStream stream, byte[] rawBytes)
     {
-        string? iTextExtension = null;
+        string? iTextExtension;
         try
         {
             iTextExtension = new PdfImageXObject(stream).IdentifyImageFileExtension();
@@ -108,23 +95,19 @@ internal static class PdfImageExporter
         iTextExtension = NormalizeExtension(iTextExtension);
         string? sniffed = SniffExtension(rawBytes);
 
-        if (iTextExtension != null && MatchesBytes(iTextExtension, rawBytes, sniffed))
-            return new ImageExportResult(rawBytes, iTextExtension, null);
-
-        if (sniffed != null)
-            return new ImageExportResult(rawBytes, sniffed, null);
-
-        return new ImageExportResult(rawBytes, "dat", "Image format could not be identified; wrote the raw image bytes as .dat.");
+        return iTextExtension != null && MatchesBytes(iTextExtension, rawBytes, sniffed)
+            ? new ImageExportResult(rawBytes, iTextExtension, null)
+            : sniffed != null
+            ? new ImageExportResult(rawBytes, sniffed, null)
+            : new ImageExportResult(rawBytes, "dat", "Image format could not be identified; wrote the raw image bytes as .dat.");
     }
 
     private static bool IsLastFilter(PdfStream stream, PdfName expected)
     {
-        PdfObject? filter = stream.Get(PdfName.Filter);
-        if (filter is PdfName single)
-            return expected.Equals(single);
-        if (filter is PdfArray array && array.Size() > 0)
-            return expected.Equals(array.GetAsName(array.Size() - 1));
-        return false;
+        var filter = stream.Get(PdfName.Filter);
+        return filter is PdfName single
+            ? expected.Equals(single)
+            : filter is PdfArray array && array.Size() > 0 && expected.Equals(array.GetAsName(array.Size() - 1));
     }
 
     private static string? NormalizeExtension(string? extension)
@@ -162,24 +145,15 @@ internal static class PdfImageExporter
         return null;
     }
 
-    private static bool MatchesBytes(string extension, byte[] bytes, string? sniffed)
+    private static bool MatchesBytes(string extension, byte[] bytes, string? sniffed) => extension switch
     {
-        switch (extension)
-        {
-            case "jpg":
-                return IsJpeg(bytes) || sniffed == "jpg";
-            case "png":
-                return sniffed == "png" || HasPrefix(bytes, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
-            case "tif":
-                return sniffed == "tif" || HasPrefix(bytes, [0x49, 0x49, 0x2A, 0x00]) || HasPrefix(bytes, [0x4D, 0x4D, 0x00, 0x2A]);
-            case "jp2":
-                return sniffed == "jp2" || HasPrefix(bytes, [0x00, 0x00, 0x00, 0x0C, 0x6A, 0x50, 0x20, 0x20]) || HasPrefix(bytes, [0xFF, 0x4F, 0xFF, 0x51]);
-            case "jbig2":
-                return true;
-            default:
-                return sniffed == extension;
-        }
-    }
+        "jpg" => IsJpeg(bytes) || sniffed == "jpg",
+        "png" => sniffed == "png" || HasPrefix(bytes, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+        "tif" => sniffed == "tif" || HasPrefix(bytes, [0x49, 0x49, 0x2A, 0x00]) || HasPrefix(bytes, [0x4D, 0x4D, 0x00, 0x2A]),
+        "jp2" => sniffed == "jp2" || HasPrefix(bytes, [0x00, 0x00, 0x00, 0x0C, 0x6A, 0x50, 0x20, 0x20]) || HasPrefix(bytes, [0xFF, 0x4F, 0xFF, 0x51]),
+        "jbig2" => true,
+        _ => sniffed == extension,
+    };
 
     private static bool IsJpeg(byte[] bytes) => bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF;
 

@@ -4,18 +4,11 @@ using Spectre.Console;
 
 namespace RanaPdfTool.Output;
 
-public sealed class ConsoleCommandOutput : ICommandOutput
+public sealed class ConsoleCommandOutput(IAnsiConsole output, IAnsiConsole error, IProgressUi? progress = null) : ICommandOutput
 {
-    private readonly IAnsiConsole _out;
-    private readonly IAnsiConsole _error;
-    private readonly IProgressUi _progress;
-
-    public ConsoleCommandOutput(IAnsiConsole output, IAnsiConsole error, IProgressUi? progress = null)
-    {
-        _out = output;
-        _error = error;
-        _progress = progress ?? NullProgressUi.Instance;
-    }
+    private readonly IAnsiConsole _out = output;
+    private readonly IAnsiConsole _error = error;
+    private readonly IProgressUi _progress = progress ?? NullProgressUi.Instance;
 
     public bool IsVerbose { get; private set; }
     public bool IsQuiet { get; private set; }

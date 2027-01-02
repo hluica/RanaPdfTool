@@ -5,10 +5,7 @@ namespace RanaPdfTool.Output;
 /// <summary>A per-run private directory under the system temp directory.</summary>
 public sealed class PrivateTempDirectory : IDisposable
 {
-    private PrivateTempDirectory(string path)
-    {
-        Path = path;
-    }
+    private PrivateTempDirectory(string path) => Path = path;
 
     public string Path { get; }
     public string? CleanupWarning { get; private set; }
@@ -28,12 +25,9 @@ public sealed class PrivateTempDirectory : IDisposable
         return new PrivateTempDirectory(path);
     }
 
-    public string GetFilePath(string fileName)
-    {
-        if (string.IsNullOrWhiteSpace(fileName) || fileName.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0)
-            throw new ArgumentException("Invalid temporary file name.", nameof(fileName));
-        return System.IO.Path.Combine(Path, fileName);
-    }
+    public string GetFilePath(string fileName) => string.IsNullOrWhiteSpace(fileName) || fileName.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0
+            ? throw new ArgumentException("Invalid temporary file name.", nameof(fileName))
+            : System.IO.Path.Combine(Path, fileName);
 
     public FileStream CreatePrivateFile(string path)
     {

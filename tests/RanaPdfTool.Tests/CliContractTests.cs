@@ -8,7 +8,7 @@ public sealed class CliContractTests
     public async Task Version_Is510WithOptionalCommit()
     {
         using var temp = new TemporaryDirectory();
-        CliResult result = await CliRunner.RunAsync(temp.Path, "--version");
+        var result = await CliRunner.RunAsync(temp.Path, "--version");
         Assert.Equal(0, result.ExitCode);
         Assert.Matches(new Regex(@"^5\.1\.0(\+[0-9a-f]{40})?\r?\n?$"), result.Stdout);
         Assert.Equal(string.Empty, result.Stderr);
@@ -20,7 +20,7 @@ public sealed class CliContractTests
     public async Task UnknownOrWrongCaseCommand_Exits2WithoutStack(string command)
     {
         using var temp = new TemporaryDirectory();
-        CliResult result = await CliRunner.RunAsync(temp.Path, command);
+        var result = await CliRunner.RunAsync(temp.Path, command);
         Assert.Equal(2, result.ExitCode);
         Assert.Contains("[ERROR]", result.Stderr);
         Assert.DoesNotContain("   at ", result.Stderr);
@@ -39,7 +39,7 @@ public sealed class CliContractTests
     public async Task UnknownOption_Exits2(params string[] args)
     {
         using var temp = new TemporaryDirectory();
-        CliResult result = await CliRunner.RunAsync(temp.Path, args);
+        var result = await CliRunner.RunAsync(temp.Path, args);
         Assert.Equal(2, result.ExitCode);
         Assert.Contains("[ERROR]", result.Stderr);
         Assert.DoesNotContain("   at ", result.Stderr);
@@ -53,7 +53,7 @@ public sealed class CliContractTests
     public async Task MissingRequiredOption_Exits2(params string[] args)
     {
         using var temp = new TemporaryDirectory();
-        CliResult result = await CliRunner.RunAsync(temp.Path, args);
+        var result = await CliRunner.RunAsync(temp.Path, args);
         Assert.Equal(2, result.ExitCode);
         Assert.Contains("[ERROR]", result.Stderr);
     }
@@ -82,7 +82,7 @@ public sealed class CliContractTests
     public async Task InvalidValues_Exit2(params string[] args)
     {
         using var temp = new TemporaryDirectory();
-        CliResult result = await CliRunner.RunAsync(temp.Path, args);
+        var result = await CliRunner.RunAsync(temp.Path, args);
         Assert.Equal(2, result.ExitCode);
         Assert.Contains("[ERROR]", result.Stderr);
         Assert.DoesNotContain("   at ", result.Stderr);
@@ -94,7 +94,7 @@ public sealed class CliContractTests
         using var temp = new TemporaryDirectory();
         foreach (string command in new[] { "merge", "extract", "resize" })
         {
-            CliResult result = await CliRunner.RunAsync(temp.Path, command, "--help");
+            var result = await CliRunner.RunAsync(temp.Path, command, "--help");
             Assert.Equal(0, result.ExitCode);
             Assert.DoesNotContain("--bogus", result.Stdout);
             Assert.DoesNotContain("--follow-symlinks", result.Stdout);
@@ -102,14 +102,14 @@ public sealed class CliContractTests
             Assert.DoesNotContain("--allow-empty", result.Stdout);
         }
 
-        CliResult mergeHelp = await CliRunner.RunAsync(temp.Path, "merge", "--help");
+        var mergeHelp = await CliRunner.RunAsync(temp.Path, "merge", "--help");
         Assert.Contains("--on-conflict", mergeHelp.Stdout);
         Assert.Contains("--memory-budget", mergeHelp.Stdout);
         Assert.Contains("--dpi", mergeHelp.Stdout);
-        CliResult extractHelp = await CliRunner.RunAsync(temp.Path, "extract", "--help");
+        var extractHelp = await CliRunner.RunAsync(temp.Path, "extract", "--help");
         Assert.Contains("--password", extractHelp.Stdout);
         Assert.Contains("progress", mergeHelp.Stdout, StringComparison.OrdinalIgnoreCase);
-        CliResult resizeHelp = await CliRunner.RunAsync(temp.Path, "resize", "--help");
+        var resizeHelp = await CliRunner.RunAsync(temp.Path, "resize", "--help");
         Assert.Contains("--suffix", resizeHelp.Stdout);
         Assert.Contains("--on-conflict", resizeHelp.Stdout);
     }

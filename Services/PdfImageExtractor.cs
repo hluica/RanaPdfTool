@@ -13,14 +13,9 @@ namespace RanaPdfTool.Services;
 /// Extracts images from a PDF by painting order (content streams, Form XObjects, inline images)
 /// into the caller supplied staging directory. Never writes outside that directory.
 /// </summary>
-public sealed class PdfImageExtractor
+public sealed class PdfImageExtractor(ICommandOutput? output = null)
 {
-    private readonly ICommandOutput? _output;
-
-    public PdfImageExtractor(ICommandOutput? output = null)
-    {
-        _output = output;
-    }
+    private readonly ICommandOutput? _output = output;
 
     public async Task<ExtractResult> ExtractAsync(
         string inputPdfPath,
@@ -35,7 +30,7 @@ public sealed class PdfImageExtractor
 
         var readerProperties = new ReaderProperties();
         if (!string.IsNullOrEmpty(options.Password))
-            readerProperties.SetPassword(Encoding.UTF8.GetBytes(options.Password));
+            _ = readerProperties.SetPassword(Encoding.UTF8.GetBytes(options.Password));
 
         PdfReader? reader = null;
         PdfDocument? document = null;
@@ -45,7 +40,7 @@ public sealed class PdfImageExtractor
             try
             {
                 reader = new PdfReader(inputPdfPath, readerProperties);
-                reader.SetUnethicalReading(true);
+                _ = reader.SetUnethicalReading(true);
                 document = new PdfDocument(reader);
                 pageCount = document.GetNumberOfPages();
             }
@@ -58,10 +53,9 @@ public sealed class PdfImageExtractor
                 throw new OperationException($"Unable to open PDF '{Path.GetFileName(inputPdfPath)}': {SanitizeMessage(ex.Message)}", ex);
             }
 
-            if (pageCount <= 0)
-                return ExtractPages(document, pageCount, inputPdfPath, stagingDirectory, options, null, cancellationToken);
-
-            return await RunStageAsync(
+            return pageCount <= 0
+                ? ExtractPages(document, pageCount, inputPdfPath, stagingDirectory, options, null, cancellationToken)
+                : await RunStageAsync(
                 "Extracting images",
                 pageCount,
                 handle => Task.Run(
@@ -70,8 +64,16 @@ public sealed class PdfImageExtractor
         }
         finally
         {
-            try { document?.Close(); } catch { /* read-only cleanup must not mask the result */ }
-            try { reader?.Close(); } catch { /* read-only cleanup must not mask the result */ }
+            try
+            {
+                document?.Close();
+            }
+            catch { /* read-only cleanup must not mask the result */ }
+            try
+            {
+                reader?.Close();
+            }
+            catch { /* read-only cleanup must not mask the result */ }
         }
     }
 
@@ -107,7 +109,7 @@ public sealed class PdfImageExtractor
             PageWalkResult walk;
             try
             {
-                PdfPage page = document.GetPage(pageNumber);
+                var page = document.GetPage(pageNumber);
                 walk = ImageContentWalker.Walk(page, pageNumber, cancellationToken);
             }
             catch (OperationCanceledException)
@@ -127,7 +129,7 @@ public sealed class PdfImageExtractor
             warnings.AddRange(walk.Warnings);
 
             int imageNumber = 0;
-            foreach (ImageOccurrence occurrence in walk.Images)
+            foreach (var occurrence in walk.Images)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 imageNumber++;
@@ -136,13 +138,13 @@ public sealed class PdfImageExtractor
 
                 try
                 {
-                    ImageExportResult exported = PdfImageExporter.Export(occurrence.Stream, occurrence.Resources, options);
+                    var exported = PdfImageExporter.Export(occurrence.Stream, occurrence.Resources, options);
 
                     if (!stagingCreated)
                     {
                         try
                         {
-                            Directory.CreateDirectory(stagingDirectory);
+                            _ = Directory.CreateDirectory(stagingDirectory);
                         }
                         catch (Exception ex)
                         {
@@ -191,7 +193,7 @@ public sealed class PdfImageExtractor
 
     private static bool IsPasswordFailure(Exception exception)
     {
-        for (Exception? current = exception; current != null; current = current.InnerException)
+        for (var current = exception; current != null; current = current.InnerException)
         {
             string typeName = current.GetType().Name;
             if (typeName.Contains("BadPassword", StringComparison.OrdinalIgnoreCase)
@@ -215,17 +217,9 @@ public sealed class PdfImageExtractor
         return false;
     }
 
-    private static string BuildPasswordMessage(string? password)
-    {
-        return string.IsNullOrEmpty(password)
+    private static string BuildPasswordMessage(string? password) => string.IsNullOrEmpty(password)
             ? "The PDF is encrypted and requires a password. Provide the user or owner password with --password."
             : "The supplied PDF password is incorrect. Provide the correct user or owner password with --password.";
-    }
 
-    private static string SanitizeMessage(string? message)
-    {
-        if (string.IsNullOrWhiteSpace(message))
-            return "unknown error";
-        return message.Replace("\r", " ").Replace("\n", " ").Trim();
-    }
+    private static string SanitizeMessage(string? message) => string.IsNullOrWhiteSpace(message) ? "unknown error" : message.Replace("\r", " ").Replace("\n", " ").Trim();
 }
